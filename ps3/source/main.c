@@ -999,6 +999,7 @@ int main(int argc, char **argv)
 	u32 shown = 0, fps_count = 0, decode_us_sum = 0, decode_err = 0;
 	u64 fps_t0 = now_us();
 	char stat_line[128] = "";
+	u32 ui_us_sum = 0;
 	int streaming = 0;
 
 	while (running) {
@@ -1084,10 +1085,12 @@ int main(int argc, char **argv)
 					toast(m);
 					streaming = 1;
 				}
+				u64 tu = now_us();
 				ui_state st = cur_ui();
 				if (show_stats) scr_stats(&sf, stat_line);
 				scr_toast(&sf, &st);
 				if (menu_open) { scr_menu(&sf, &st); last_menu_draw = t; }
+				ui_us_sum += now_us() - tu;
 				main_stage = 1;
 				wait_flip();                  /* Zielpuffer darf nicht gerade angezeigt werden */
 				main_stage = 6;
@@ -1101,10 +1104,11 @@ int main(int argc, char **argv)
 			stat_decode_err = decode_err;
 
 			if (t - fps_t0 >= 1000000) {
-				snprintf(stat_line, sizeof stat_line, "%u fps  ·  %.1f ms  ·  %up  ·  %s×%d  ·  verloren %u  ·  Fehler %u",
-				         fps_count, fps_count ? decode_us_sum / 1000.0f / fps_count : 0.0f, str_h,
-				         cfg_spu ? "SPU" : "PPU", cur_strips, frames_dropped, decode_err);
-				fps_count = 0; decode_us_sum = 0; fps_t0 = t;
+				snprintf(stat_line, sizeof stat_line, "%u fps  ·  %.1f ms  ·  UI %.1f ms  ·  %up  ·  %s×%d  ·  verloren %u",
+				         fps_count, fps_count ? decode_us_sum / 1000.0f / fps_count : 0.0f,
+				         fps_count ? ui_us_sum / 1000.0f / fps_count : 0.0f, str_h,
+				         cfg_spu ? "SPU" : "PPU", cur_strips, frames_dropped);
+				fps_count = 0; decode_us_sum = 0; ui_us_sum = 0; fps_t0 = t;
 			}
 			continue;
 		}

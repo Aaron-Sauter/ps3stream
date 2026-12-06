@@ -33,8 +33,11 @@ void scr_menu(surf *s, const ui_state *st)
 	int x0 = (s->w - W) / 2, y0 = (s->h - H) / 2;
 	int r = (int)(28 * k), pad = (int)(38 * k);
 
-	ui_rrect(s, x0 + (int)(8 * k), y0 + (int)(14 * k), W, H, r, 0x000000, 120);   /* Schatten */
-	ui_rrect(s, x0, y0, W, H, r, C_PANEL, 250);
+	/* Schatten nur als Rand rechts/unten (statt die ganze Flaeche zweimal zu ueberblenden) */
+	int so = (int)(10 * k) + 1;
+	ui_blend(s, x0 + r, y0 + H, W - r, so, 0x000000, 110);
+	ui_blend(s, x0 + W, y0 + r, so, H - r + so, 0x000000, 110);
+	ui_rrect(s, x0, y0, W, H, r, C_PANEL, 255);   /* deckend: kein Mischen noetig */
 	ui_rrect_line(s, x0, y0, W, H, r, big ? 2 : 1, C_VIOLET, 190);
 
 	/* Kopf: TEdev-Logo, Titel */

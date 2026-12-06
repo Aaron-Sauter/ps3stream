@@ -59,7 +59,7 @@ int main(int argc, char **argv)
 	st.menu_open = 0;
 	snprintf(st.toast, sizeof st.toast, "Verbunden mit GAMING-PC");
 	st.toast_alpha = 255;
-	scr_stats(&s, "60 fps  ·  11.7 ms  ·  1080p  ·  SPU×4  ·  verloren 0  ·  Fehler 0");
+	scr_stats(&s, "60 fps  ·  11.7 ms  ·  UI 0.4 ms  ·  1080p  ·  SPU×4  ·  verloren 0");
 	scr_toast(&s, &st);
 	save(argv[2], "overlay", &s);
 

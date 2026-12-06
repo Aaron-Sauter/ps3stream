@@ -5,15 +5,17 @@
 #include "font_aa.h"
 #include "te_logo.h"
 
+/* Farbmischung ohne Division: Divisionen sind auf der PPU sehr langsam, und das hier laeuft
+ * fuer jedes Overlay-Pixel in jedem Bild. Rot+Blau und Gruen werden je in einem Schritt gemischt. */
 static inline u32 mix(u32 d, u32 c, int a)
 {
 	if (a >= 255) return c;
 	if (a <= 0) return d;
-	int ia = 255 - a;
-	u32 r = (((c >> 16) & 255) * a + ((d >> 16) & 255) * ia) / 255;
-	u32 g = (((c >> 8) & 255) * a + ((d >> 8) & 255) * ia) / 255;
-	u32 b = ((c & 255) * a + (d & 255) * ia) / 255;
-	return (r << 16) | (g << 8) | b;
+	u32 a2 = (u32)a + ((u32)a >> 7);      /* 0..255 -> 0..256 */
+	u32 ia = 256 - a2;
+	u32 rb = (((c & 0xff00ff) * a2 + (d & 0xff00ff) * ia) >> 8) & 0xff00ff;
+	u32 g = (((c & 0x00ff00) * a2 + (d & 0x00ff00) * ia) >> 8) & 0x00ff00;
+	return rb | g;
 }
 
 static inline void put(surf *s, int x, int y, u32 c, int a)
@@ -80,10 +82,13 @@ void ui_rrect(surf *s, int x, int y, int w, int h, int r, u32 c, int a)
 	for (int j = 0; j < r; j++) {
 		for (int pass = 0; pass < 2; pass++) {
 			int yy = pass ? y + h - 1 - j : y + j;
-			for (int i = 0; i < w; i++) {
-				int xx = x + i;
-				float cov = (i >= r && i < w - r) ? 1.0f : rr_cov(xx + 0.5f, yy + 0.5f, x, y, w, h, r);
-				if (cov > 0) put(s, xx, yy, c, (int)(a * cov));
+			ui_blend(s, x + r, yy, w - 2 * r, 1, c, a);
+			for (int i = 0; i < r; i++) {
+				float cov = rr_cov(x + i + 0.5f, yy + 0.5f, x, y, w, h, r);
+				if (cov > 0) {
+					put(s, x + i, yy, c, (int)(a * cov));
+					put(s, x + w - 1 - i, yy, c, (int)(a * cov));
+				}
 			}
 		}
 	}
@@ -92,15 +97,23 @@ void ui_rrect(surf *s, int x, int y, int w, int h, int r, u32 c, int a)
 void ui_rrect_line(surf *s, int x, int y, int w, int h, int r, int t, u32 c, int a)
 {
 	if (r * 2 > h) r = h / 2;
-	for (int yy = y; yy < y + h; yy++) {
-		int band = yy < y + r + t || yy >= y + h - r - t;
-		for (int xx = x; xx < x + w; xx++) {
-			if (!band && xx >= x + t && xx < x + w - t) { xx = x + w - t - 1; continue; }
-			float o = rr_cov(xx + 0.5f, yy + 0.5f, x, y, w, h, r);
-			float in = rr_cov(xx + 0.5f, yy + 0.5f, x + t, y + t, w - 2 * t, h - 2 * t, r > t ? r - t : 0);
-			float cov = o - in;
-			if (cov > 0) put(s, xx, yy, c, (int)(a * cov));
-		}
+	if (r * 2 > w) r = w / 2;
+	/* gerade Kanten */
+	ui_blend(s, x + r, y, w - 2 * r, t, c, a);
+	ui_blend(s, x + r, y + h - t, w - 2 * r, t, c, a);
+	ui_blend(s, x, y + r, t, h - 2 * r, c, a);
+	ui_blend(s, x + w - t, y + r, t, h - 2 * r, c, a);
+	/* vier Ecken (je r x r) mit Kantenglaettung */
+	for (int q = 0; q < 4; q++) {
+		int cx0 = (q & 1) ? x + w - r : x, cy0 = (q & 2) ? y + h - r : y;
+		for (int yy = cy0; yy < cy0 + r; yy++)
+			for (int xx = cx0; xx < cx0 + r; xx++) {
+				float o = rr_cov(xx + 0.5f, yy + 0.5f, x, y, w, h, r);
+				if (o <= 0) continue;
+				float in = rr_cov(xx + 0.5f, yy + 0.5f, x + t, y + t, w - 2 * t, h - 2 * t, r > t ? r - t : 0);
+				float cov = o - in;
+				if (cov > 0) put(s, xx, yy, c, (int)(a * cov));
+			}
 	}
 }
 
