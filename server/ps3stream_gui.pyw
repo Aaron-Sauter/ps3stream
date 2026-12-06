@@ -89,8 +89,8 @@ class App:
         tk.Label(head, text="PS3Stream", bg=BG, fg=FG, font=("Segoe UI Semibold", 20)).pack(side="left")
         brand = tk.Frame(head, bg=BG)
         brand.pack(side="left", padx=(12, 0), pady=(8, 0))
-        tk.Label(brand, text="TE", bg=BG, fg=FG, font=("Segoe UI", 10, "bold")).pack(side="left")
-        tk.Label(brand, text="game", bg=BG, fg=TE_ORANGE, font=("Segoe UI", 10)).pack(side="left")
+        tk.Label(brand, text="TE", bg=BG, fg=FG, font=("Segoe UI", 10, "bold"), padx=0, bd=0).pack(side="left")
+        tk.Label(brand, text="game", bg=BG, fg=TE_ORANGE, font=("Segoe UI", 10), padx=0, bd=0).pack(side="left")
         self.btn = tk.Button(head, text="Stoppen", command=self.toggle, bg=ACCENT, fg="white", relief="flat",
                              activebackground="#6a5ae0", activeforeground="white", font=("Segoe UI", 10, "bold"),
                              padx=16, pady=4, cursor="hand2")
