@@ -69,6 +69,7 @@ class Session:
         self.addr = addr
         self.w, self.h, self.fps, self.quality, self.audio = w, h, fps, quality, audio
         self.strips, self.spu = 1, 0
+        self.eq = quality          # tatsaechlich genutzte JPEG-Qualitaet (automatische Anpassung)
         self.config_time = 0.0
         self.last_seen = time.monotonic()
         self.alive = True
@@ -88,6 +89,7 @@ class Server:
         self.ack_seen = False
         self.video_conn = None
         self.ps3_view = {}
+        self.benching = False
         self.capture = None
         self.bench_buf = None
         self.stats = {"frames": 0, "bytes": 0, "enc_ms": 0.0, "lat_sum": 0.0, "lat_n": 0}
@@ -133,6 +135,7 @@ class Server:
                             old = (s.w, s.h, s.fps, s.quality, bool(s.audio))
                             if new != old:
                                 s.w, s.h, s.fps, s.quality = w, h, fps, q
+                                s.eq = q
                                 if not self.args.strips:
                                     s.strips = self.auto_strips(h)
                                 if audio and not s.audio:
@@ -221,6 +224,7 @@ class Server:
                     "tcp": self.video_conn is not None,
                     "w": s.w if s else 0, "h": s.h if s else 0, "fps": s.fps if s else 0,
                     "quality": s.quality if s else 0,
+                    "quality_eff": s.eq if s else 0,
                     "send_fps": st["frames"] * 2, "mbit": round(st["bytes"] * 16 / 1e6, 1),
                     "enc_ms": round(st["enc_ms"] / st["frames"], 1) if st["frames"] else 0,
                     "rtt_ms": round(st["lat_sum"] / st["lat_n"]) if st["lat_n"] else None,
@@ -256,11 +260,33 @@ class Server:
             except OSError as e:
                 log("Steam Big Picture konnte nicht gestartet werden:", e)
 
+    # ---------- automatische Qualitaet ----------
+    def adapt_quality(self, s):
+        """Haelt die Bildrate: Zeigt die PS3 deutlich weniger Bilder als eingestellt (meist weil
+        detailreiche Bilder zu gross fuer die Leitung sind), sinkt die JPEG-Qualitaet; laeuft es
+        wieder fluessig, steigt sie langsam bis zur eingestellten Qualitaet."""
+        pv = self.ps3_view or {}
+        fps = pv.get("fps")
+        if fps is None or not self.ack_seen or self.benching:
+            return
+        target = s.fps
+        now = time.monotonic()
+        old = s.eq
+        if fps < target * 0.85:
+            step = 12 if fps < target * 0.5 else 6
+            s.eq = max(self.args.min_quality, s.eq - step)
+            s.q_down = now
+        elif fps >= target * 0.95 and s.eq < s.quality and now - getattr(s, "q_down", 0) > 4:
+            s.eq = min(s.quality, s.eq + 3)
+        if s.eq != old and self.args.verbose:
+            log(f"Qualitaet {old} -> {s.eq} (PS3 zeigt {fps} von {target} fps)")
+
     # ---------- Einstellungen / Benchmark ----------
     def push_config(self, s, w, h, strips, spu, quality=None):
         s.w, s.h, s.strips, s.spu = w, h, strips, spu
         if quality:
             s.quality = quality
+            s.eq = quality
         s.config_time = time.monotonic()
         pkt = hdr(T_CONFIG) + struct.pack(">HHBBBB", w, h, strips, spu, s.quality, s.fps)
         for _ in range(3):
@@ -296,10 +322,12 @@ class Server:
             if self.ack_seen:
                 break
             time.sleep(0.1)
+        self.benching = True
         log("BENCHMARK startet (je Einstellung ca. 8 s) ...")
         results = []
         for (w, h, n, spu) in configs:
             if not s.alive:
+                self.benching = False
                 return
             self.push_config(s, w, h, n, spu)
             time.sleep(2.5)
@@ -317,6 +345,7 @@ class Server:
             log(f"  {r[0]}x{r[1]} x{r[2]} {'SPU' if r[3] else 'PPU'}: {r[4]:.0f} fps, {r[5]:.1f} ms, RTT {r[6]:.0f} ms, Fehler {r[7]}")
         ok = [r for r in results if r[4] >= 55 and r[7] == 0] or results
         best = max(ok, key=lambda r: (r[0] * r[1], -r[6]))
+        self.benching = False
         log(f"BESTE: {best[0]}x{best[1]} x{best[2]} {'SPU' if best[3] else 'PPU'}")
         self.push_config(s, orig[0], orig[1], self.auto_strips(orig[1]), 1)
 
@@ -385,6 +414,7 @@ class Server:
         cam = dxcam.create(device_idx=self.args.device, output_idx=self.args.monitor,
                            output_color="BGRA", max_buffer_len=2)
         cam.start(target_fps=60, video_mode=True)
+        next_q = time.monotonic() + 3.0   # erst nach dem Anlaufen regeln
         next_t = time.perf_counter()
         self.capture = f"{cam.width}x{cam.height}"
         log(f"Bildschirm {cam.width}x{cam.height} wird aufgenommen (Grafikkarte {self.args.device}, Monitor {self.args.monitor})")
@@ -415,6 +445,9 @@ class Server:
                     if wait > 0:
                         time.sleep(wait)
                     next_t = max(next_t + 1.0 / s.fps, time.perf_counter() - 0.5 / s.fps)
+                if not self.args.no_auto_quality and time.monotonic() >= next_q:
+                    next_q = time.monotonic() + 1.0
+                    self.adapt_quality(s)
                 img = cam.get_latest_frame()
                 if img is None:
                     continue
@@ -444,7 +477,7 @@ class Server:
                     y1 = H if k == ns - 1 else (k + 1) * base
                     if y0 >= H:
                         break
-                    jp = simplejpeg.encode_jpeg(np.ascontiguousarray(img[y0:y1]), quality=s.quality,
+                    jp = simplejpeg.encode_jpeg(np.ascontiguousarray(img[y0:y1]), quality=s.eq,
                                                 colorspace="BGRA", colorsubsampling="420", fastdct=True)
                     parts.append(jp)
                     heads += struct.pack(">IHH", len(jp), y0, y1 - y0)
@@ -646,6 +679,9 @@ def main():
     ap.add_argument("--spu", type=int, default=1, help="1 = PS3 dekodiert mit SPU-Unterstuetzung (schnellste), 0 = nur PPU")
     ap.add_argument("--quality", type=int, default=None, help="JPEG-Qualitaet 20-95 (sonst von der PS3)")
     ap.add_argument("--bench", action="store_true", help="Aufloesung/Streifen/SPU auf der PS3 durchmessen")
+    ap.add_argument("--no-auto-quality", action="store_true",
+                    help="JPEG-Qualitaet nicht automatisch absenken, wenn die PS3 die Bildrate nicht schafft")
+    ap.add_argument("--min-quality", type=int, default=35, help="Untergrenze der automatischen Qualitaet")
     ap.add_argument("--inflight", type=int, default=2,
                     help="max. Bilder unterwegs, bevor die PS3 bestaetigt (0 = keine Flusskontrolle)")
     ap.add_argument("-v", "--verbose", action="store_true", help="fps/Bitrate/Kodierzeit anzeigen")

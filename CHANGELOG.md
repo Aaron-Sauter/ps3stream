@@ -1,5 +1,10 @@
 # Änderungen
 
+## v1.1.1
+
+- **Automatische Qualität:** Der Server senkt die JPEG-Qualität, wenn die PS3 die eingestellte Bildrate nicht schafft (z. B. bei detailreichem Desktop in 1080p: vorher 18 fps, jetzt 60 fps), und hebt sie danach langsam wieder an. Abschaltbar mit `--no-auto-quality`. Die PC-Oberfläche zeigt die aktuelle Qualität.
+- **Fehler behoben:** Nach einem Neustart des PC-Servers baute die PS3 die Bildverbindung nicht neu auf. Jetzt verbindet sie sich nach ca. 4 s von selbst.
+
 ## v1.1.0
 
 **PS3-App: neue Oberfläche**

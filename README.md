@@ -169,6 +169,8 @@ server\.venv\Scripts\python server\ps3stream_server.py -v
 | `--stretch` | auf volle Fernseherfläche ziehen statt schwarzer Balken |
 | `--no-bigpicture` / `--no-audio` | Big Picture nicht öffnen / keinen Ton übertragen |
 | `--bench` | misst Auflösungen, Streifen und Dekoder auf der PS3 durch (ca. 75 s, dabei nichts drücken) |
+| `--no-auto-quality` | Qualität nicht automatisch absenken (Standard: automatisch, siehe unten) |
+| `--min-quality N` | Untergrenze der automatischen Qualität (Standard 35) |
 | `--inflight N` | höchstens N Bilder unterwegs, bevor die PS3 bestätigt (Standard 2) |
 
 ## Leistung
@@ -183,6 +185,8 @@ Gemessen auf einer PS3 (CFW) per LAN, PC mit RTX 3060, `--bench`:
 | 1920×1080 | **SPU, 4 Streifen** | **11,7 ms** | **60** | **~24 ms** |
 
 Zum Vergleich: Bei 60 fps bleiben pro Bild 16,7 ms Zeit.
+
+**Automatische Qualität:** Wie groß ein JPEG wird, hängt stark vom Bildinhalt ab. Ein detailreicher Desktop kann mehr als doppelt so groß sein wie Big Picture. Bei 1080p schafft die Leitung zur PS3 dann nicht mehr alle Bilder. Der Server misst deshalb jede Sekunde, wie viele Bilder die PS3 tatsächlich anzeigt. Liegt das deutlich unter der eingestellten Bildrate, senkt er die JPEG-Qualität schrittweise. Läuft es wieder flüssig, hebt er sie langsam bis zur Einstellung im PS3-Menü an. Die PC-Oberfläche zeigt die aktuelle Qualität an („Q72 auto“).
 ¹ Diese Messung lief mit der Einstellung 30 fps. Da 1080p mit SPUs 60 fps schafft, gilt das für 720p erst recht.
 
 ## Fehlerbehebung
@@ -191,7 +195,7 @@ Zum Vergleich: Bei 60 fps bleiben pro Bild 16,7 ms Zeit.
 |---|---|
 | PS3 bleibt bei „Suche PC im Netzwerk …“ | Läuft der Server? Firewall-Freigabe für Python im privaten Netzwerk erteilen. Notfalls die PC-IP in `config.txt` bei `server=` eintragen. |
 | „Verbindung unterbrochen“ | Server neu starten. Hängt das Netzwerk der PS3, die PS3 einmal neu starten. |
-| Ruckeln / niedrige fps | LAN-Kabel statt WLAN. Im Menü 720p oder Qualität „Niedrig“ wählen. Mit SELECT + L3 die Statistik prüfen. |
+| Ruckeln / niedrige fps | LAN-Kabel statt WLAN. Die automatische Qualität gleicht große Bilder aus. Hilft das nicht, im Menü 720p wählen. Mit SELECT + L3 die Statistik prüfen. |
 | Kein Controller in Steam | ViGEmBus installieren und den Server neu starten |
 | Kein Ton | Läuft am PC gerade Ton? WASAPI liefert bei Stille keine Daten. Im Protokoll der Oberfläche steht das genutzte Gerät. |
 | Schwarze Balken | 16:9-Monitor wählen oder „Bild auf volle Fernseherfläche ziehen“ aktivieren |

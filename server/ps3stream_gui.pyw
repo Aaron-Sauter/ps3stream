@@ -109,7 +109,7 @@ class App:
         grid.pack(fill="x", pady=(10, 0))
         self.metrics = {}
         items = [("res", "Auflösung"), ("fps", "Bildrate (PS3)"), ("rtt", "Verzögerung"),
-                 ("mbit", "Datenrate"), ("dec", "PS3 dekodiert"), ("enc", "PC kodiert")]
+                 ("mbit", "Datenrate"), ("dec", "PS3 dekodiert"), ("enc", "PC kodiert · Qualität")]
         for i, (k, label) in enumerate(items):
             cell = tk.Frame(grid, bg=PANEL2, padx=10, pady=8)
             cell.grid(row=i // 3, column=i % 3, sticky="nsew", padx=3, pady=3)
@@ -293,7 +293,11 @@ class App:
         m["mbit"].config(text=f'{s["mbit"]:.0f} Mbit/s')
         if pv.get("dec_ms") is not None:
             m["dec"].config(text=f'{pv["dec_ms"]} ms  {pv.get("decoder", "")}')
-        m["enc"].config(text=f'{s["enc_ms"]} ms')
+        q, qe = s.get("quality", 0), s.get("quality_eff", 0)
+        if qe and qe < q:
+            m["enc"].config(text=f'{s["enc_ms"]} ms · Q{qe} auto', fg=WARN)
+        else:
+            m["enc"].config(text=f'{s["enc_ms"]} ms · Q{q}', fg=FG)
 
     def pump(self):
         try:

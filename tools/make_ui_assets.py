@@ -244,7 +244,7 @@ def make_logo_header():
 
 
 def main():
-    version = os.environ.get("PS3STREAM_VERSION", "v1.1")
+    version = os.environ.get("PS3STREAM_VERSION", "v1.1.1")
     make_bg(version)
     make_pic1()
     make_icon0()

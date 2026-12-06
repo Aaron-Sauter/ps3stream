@@ -81,6 +81,18 @@ Nach jedem dekodierten Bild schickt die PS3 ein ACK mit dem Sendezeitpunkt des B
 
 Die PS3 nimmt aus dem Dreifachpuffer immer das **neueste** vollständige Bild. Ältere werden übersprungen.
 
+### Automatische Qualität
+
+Die Datenmenge pro Bild hängt vom Inhalt ab. Gemessen bei 1080p: ca. 290 KB für Big Picture, über 650 KB für einen detailreichen Desktop bei Qualität 90. Bei großen Bildern begrenzt die Übertragung zur PS3 die Bildrate (gemessen: 18 statt 60 fps). Der Server regelt deshalb einmal pro Sekunde anhand der STAT-Pakete der PS3:
+- Angezeigte fps unter 85 % des Ziels: Qualität −6, unter 50 %: −12 (Untergrenze `--min-quality`, Standard 35)
+- fps mindestens 95 % des Ziels und 4 s seit dem letzten Absenken: Qualität +3, höchstens bis zur Einstellung im PS3-Menü
+
+Im Beispiel oben brachte das bei Qualität 72–84 wieder volle 60 fps bei ca. 25 ms.
+
+### Hängende Bildverbindung
+
+Wird der PC-Server neu gestartet, bekommt die PS3 das Ende der alten TCP-Verbindung nicht immer mit. Ihr `recv()` würde dann ewig warten. Kommt 3 Sekunden lang kein Bild, schließt der Hauptthread den Socket deshalb selbst, und der Bild-Thread verbindet sich neu (gemessen: nach ca. 4 s wieder Bild).
+
 ## Was wir über die PS3 gelernt haben
 
 Diese Punkte haben bei der Entwicklung am meisten Zeit gekostet. Sie sind für andere PS3-Homebrew-Projekte vermutlich genauso nützlich:

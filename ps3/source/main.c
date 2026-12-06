@@ -691,6 +691,7 @@ static void video_thread(void *arg)
 		}
 		video_sock = s;
 		tcp_connected = 1;
+		last_video_us = now_us();   /* Startzeit fuer die Haenger-Erkennung im Hauptthread */
 		while (running) {
 			if (recv_all(s, hb, 12) < 0) break;
 			u32 len = *(u32 *)hb, frame = *(u32 *)(hb + 4), st = *(u32 *)(hb + 8);
@@ -1118,6 +1119,13 @@ int main(int argc, char **argv)
 			blit_stream(cur_fb, last);
 			do_flip();
 			last_menu_draw = t;
+		}
+
+		/* Bildverbindung haengt (z. B. PC-Server neu gestartet, die PS3 hat das Ende der TCP-Verbindung
+		 * nicht mitbekommen): Socket schliessen, video_thread verbindet sich sofort neu */
+		if (tcp_connected && video_sock >= 0 && t - last_video_us > 3000000) {
+			shutdown(video_sock, SHUT_RDWR);
+			last_video_us = t;
 		}
 
 		/* noch kein Bild oder Verbindung weg */
