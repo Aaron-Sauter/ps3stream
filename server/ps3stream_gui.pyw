@@ -22,6 +22,7 @@ NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 
 BG, PANEL, PANEL2, FG, DIM = "#0f1220", "#171b2e", "#1f2440", "#e8eaf6", "#8a90b4"
 ACCENT, OK, WARN, BAD = "#7c6cff", "#3ddc84", "#ffcc4d", "#ff5c7a"
+TE_ORANGE = "#ff8a3d"  # TEgame-Akzentfarbe
 
 DEFAULTS = {"device": 0, "monitor": 0, "bigpicture": True, "audio": True, "stretch": False, "autostart": True}
 
@@ -79,7 +80,17 @@ class App:
     def build(self):
         head = tk.Frame(self.root, bg=BG, padx=16, pady=14)
         head.pack(fill="x")
+        logo = os.path.join(HERE, "assets", "te-mark.png")
+        if os.path.exists(logo):
+            self.logo_img = tk.PhotoImage(file=logo)          # 64 px
+            self.logo_small = self.logo_img.subsample(2)       # 32 px
+            self.root.iconphoto(True, self.logo_img)
+            tk.Label(head, image=self.logo_small, bg=BG).pack(side="left", padx=(0, 10))
         tk.Label(head, text="PS3Stream", bg=BG, fg=FG, font=("Segoe UI Semibold", 20)).pack(side="left")
+        brand = tk.Frame(head, bg=BG)
+        brand.pack(side="left", padx=(12, 0), pady=(8, 0))
+        tk.Label(brand, text="TE", bg=BG, fg=FG, font=("Segoe UI", 10, "bold")).pack(side="left")
+        tk.Label(brand, text="game", bg=BG, fg=TE_ORANGE, font=("Segoe UI", 10)).pack(side="left")
         self.btn = tk.Button(head, text="Stoppen", command=self.toggle, bg=ACCENT, fg="white", relief="flat",
                              activebackground="#6a5ae0", activeforeground="white", font=("Segoe UI", 10, "bold"),
                              padx=16, pady=4, cursor="hand2")

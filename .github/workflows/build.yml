@@ -14,6 +14,7 @@ jobs:
   ps3:
     name: PS3-App (PSL1GHT)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       PS3DEV: ${{ github.workspace }}/../ps3dev
     steps:
@@ -48,21 +49,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          awk '/^## /{n++} n==1' CHANGELOG.md > release-notes.md
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" --title "PS3Stream $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+            gh release create "$GITHUB_REF_NAME" --title "PS3Stream $GITHUB_REF_NAME" --notes-file release-notes.md
           cp LICENSE ps3/dist/LICENSE.txt && cp THIRD_PARTY_NOTICES.md ps3/dist/THIRD_PARTY_NOTICES.md
           gh release upload "$GITHUB_REF_NAME" ps3/dist/PS3Stream.pkg ps3/dist/EBOOT.BIN ps3/dist/LICENSE.txt ps3/dist/THIRD_PARTY_NOTICES.md --clobber
 
   server:
     name: PC-Server (Syntax)
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Abhaengigkeiten installieren
-        run: python -m pip install -r server/requirements.txt
+        # vgamepad startet unter Windows beim Installieren den ViGEmBus-Installer (wartet auf Klicks) -> in der CI auslassen
+        run: |
+          (Get-Content server/requirements.txt) | Where-Object { $_ -notmatch '^vgamepad' } | Set-Content ci-requirements.txt
+          python -m pip install -r ci-requirements.txt
       - name: Syntax pruefen
         run: |
           python -m py_compile server/ps3stream_server.py server/ps3stream_gui.pyw tools/fake_ps3.py tools/pkgcrypt.py tools/render_ps3_ui.py

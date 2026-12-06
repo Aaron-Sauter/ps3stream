@@ -3,11 +3,12 @@
  * Gegenstueck: server/ps3stream_server.py
  *
  * Aufbau (alles auf niedrige Latenz ausgelegt):
- *  - net_thread:   empfaengt UDP (Bild-Teilstuecke, Ton, Server-Suche), setzt JPEG-Bilder zusammen
- *                  und tauscht fertige Bilder lock-frei per Dreifachpuffer an den Hauptthread.
+ *  - video_thread: empfaengt die Bilder per TCP und legt sie lock-frei in einen Dreifachpuffer.
+ *  - net_thread:   UDP: Suche nach dem PC, Ton, Einstellungen vom PC.
  *  - input_thread: fragt den Controller alle 4 ms ab und schickt Aenderungen sofort an den PC.
  *  - audio_thread: haelt den Tonpuffer der PS3 nur ~2 Bloecke (10 ms) voraus.
- *  - main:         dekodiert immer nur das NEUESTE fertige Bild direkt in den Bildspeicher und flippt.
+ *  - main:         dekodiert immer das NEUESTE Bild (4 Streifen parallel, SPU), zeichnet die
+ *                  Oberflaeche (ui.c) darueber und laesst den RSX skalieren und flippen.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,13 +37,16 @@
 #include <arpa/inet.h>
 
 #include "protocol.h"
-#include "font.h"
+#include "ui.h"
+#include "screens.h"
 
 #define APP_DIR      "/dev_hdd0/game/PSTM00001/USRDIR"
 #define CB_SIZE      0x100000
 #define HOST_SIZE    (32 * 1024 * 1024)
 #define MAX_FRAME    (1024 * 1024)
 #define AUDIO_RING   16
+#define BG_W         1920
+#define BG_H         1080
 
 /* ------------------------------------------------------------------ Zustand */
 
@@ -89,7 +93,6 @@ static volatile u32 audio_w = 0, audio_r = 0;
 /* Anzeige */
 static gcmContextData *context;
 static u32 disp_w, disp_h, pitch;
-static u32 tgt_w, tgt_h;            /* Flaeche, in die fill_rect/draw_text gerade zeichnen */
 static u32 str_w, str_h, str_pitch; /* Stream-Aufloesung */
 static u32 *srcbufs[2];             /* Dekodierziele im RSX-gemappten Hauptspeicher (Doppelpuffer) */
 static u32 src_offs[2];
@@ -99,13 +102,15 @@ static u32 *fb[2];
 static u32 fb_off[2];
 static int cur_fb = 0, flip_pending = 0;
 static u8 *host_mem = NULL;
+static u32 *bgbuf = NULL;           /* Hintergrundbild (bg.jpg), 1920x1080 im Hauptspeicher */
+static char toast_msg[96];
+static u64 toast_until = 0;
 static u8 orig_resolution = 0, changed_mode = 0;
 
 /* Controller */
 static volatile u32 cur_buttons = 0;
 static volatile int show_stats = 0;
 /* Menue */
-#define MENU_ITEMS 6
 static volatile int menu_open = 0, menu_sel = 0, settings_dirty = 0;
 
 static u64 now_us(void) { return sysGetSystemTime(); }
@@ -232,7 +237,6 @@ static void init_screen(void)
 		gcmSetDisplayBuffer(i, fb_off[i], pitch, disp_w, disp_h);
 	}
 	gcmResetFlipStatus();
-	tgt_w = disp_w; tgt_h = disp_h;
 
 	res_size(cfg_res, &str_w, &str_h);
 	if (str_w > disp_w) str_w = disp_w;
@@ -248,8 +252,9 @@ static void init_screen(void)
 	}
 }
 
-/* RSX skaliert srcbufs[src] bilinear auf den ganzen Bildschirm (kostet die CPU nichts) */
-static void blit_scaled(int target, int src)
+/* RSX holt eine Flaeche (w x h) aus dem Hauptspeicher und skaliert sie bilinear auf den ganzen
+ * Bildschirm (kostet die CPU nichts) */
+static void blit_from(int target, u32 src_off, u32 w, u32 h, u32 spitch)
 {
 	gcmTransferScale sc;
 	gcmTransferSurface sf;
@@ -260,19 +265,24 @@ static void blit_scaled(int target, int src)
 	sc.operation = GCM_TRANSFER_OPERATION_SRCCOPY;
 	sc.clipX = 0; sc.clipY = 0; sc.clipW = disp_w; sc.clipH = disp_h;
 	sc.outX = 0; sc.outY = 0; sc.outW = disp_w; sc.outH = disp_h;
-	sc.ratioX = rsxGetFixedSint32((float)str_w / (float)disp_w);
-	sc.ratioY = rsxGetFixedSint32((float)str_h / (float)disp_h);
-	sc.inW = str_w; sc.inH = str_h;
-	sc.pitch = str_pitch;
+	sc.ratioX = rsxGetFixedSint32((float)w / (float)disp_w);
+	sc.ratioY = rsxGetFixedSint32((float)h / (float)disp_h);
+	sc.inW = w; sc.inH = h;
+	sc.pitch = spitch;
 	sc.origin = GCM_TRANSFER_ORIGIN_CORNER;
 	sc.interp = GCM_TRANSFER_INTERPOLATOR_LINEAR;
-	sc.offset = src_offs[src];
+	sc.offset = src_off;
 	sc.inX = 0; sc.inY = 0;
 	sf.format = GCM_TRANSFER_SURFACE_FORMAT_A8R8G8B8;
 	sf.pitch = pitch;
 	sf.offset = fb_off[target];
 	rsxSetTransferScaleMode(context, GCM_TRANSFER_MAIN_TO_LOCAL, GCM_TRANSFER_SURFACE);
 	rsxSetTransferScaleSurface(context, &sc, &sf);
+}
+
+static void blit_stream(int target, int src)
+{
+	blit_from(target, src_offs[src], str_w, str_h, str_pitch);
 }
 
 static void restore_screen(void)
@@ -291,108 +301,71 @@ static void restore_screen(void)
 	}
 }
 
-static void fill_rect(u32 *dst, int x, int y, int w, int h, u32 color)
+/* ------------------------------------------------------------------ Oberflaeche */
+
+static void toast(const char *msg)
 {
-	if (x < 0) { w += x; x = 0; }
-	if (y < 0) { h += y; y = 0; }
-	if (x + w > (int)tgt_w) w = tgt_w - x;
-	if (y + h > (int)tgt_h) h = tgt_h - y;
-	for (int j = 0; j < h; j++) {
-		u32 *p = dst + (y + j) * tgt_w + x;
-		for (int i = 0; i < w; i++) p[i] = color;
-	}
+	snprintf(toast_msg, sizeof toast_msg, "%s", msg);
+	toast_until = now_us() + 3000000;
 }
 
-static void draw_text(u32 *dst, int x, int y, int scale, u32 color, const char *s)
+/* aktueller Zustand fuer die Bildschirme in screens.c */
+static ui_state cur_ui(void)
 {
-	for (; *s; s++, x += (FONT_W - 3) * scale) {
-		unsigned char c = (unsigned char)*s;
-		if (c < 32 || c > 126) c = '?';
-		const u16 *g = font_data[c - 32];
-		for (int row = 0; row < FONT_H; row++) {
-			u16 bits = g[row];
-			if (!bits) continue;
-			for (int col = 0; col < FONT_W; col++)
-				if (bits & (0x8000 >> col))
-					fill_rect(dst, x + col * scale, y + row * scale, scale, scale, color);
+	ui_state st;
+	memset(&st, 0, sizeof st);
+	st.res = cfg_res; st.fps = cfg_fps; st.quality = cfg_quality; st.audio = cfg_audio; st.stats = show_stats;
+	st.menu_open = menu_open; st.menu_sel = menu_sel;
+	u64 t = now_us();
+	if (t < toast_until) {
+		u64 left = toast_until - t;
+		snprintf(st.toast, sizeof st.toast, "%s", toast_msg);
+		st.toast_alpha = left < 500000 ? (int)(left * 255 / 500000) : 255;
+	}
+	return st;
+}
+
+/* Hintergrundbild laden (bg.jpg in USRDIR); ohne Datei ein Verlauf */
+static void jpg_setup(int spu);
+static int jpg_decode(s32 h, const u8 *data, u32 size, u32 *dst, u32 dw, u32 dh, u32 stride);
+static s32 jpg_h[MAX_STRIPS];
+
+static void load_bg(void)
+{
+	bgbuf = (u32 *)(host_mem + 22 * 1024 * 1024);   /* hinter den beiden Bildpuffern, innerhalb HOST_SIZE */
+	int ok = 0;
+	FILE *f = fopen(APP_DIR "/bg.jpg", "rb");
+	if (f) {
+		fseek(f, 0, SEEK_END);
+		long n = ftell(f);
+		fseek(f, 0, SEEK_SET);
+		u8 *data = n > 0 && n < 4 * 1024 * 1024 ? memalign(128, n) : NULL;
+		if (data && fread(data, 1, n, f) == (size_t)n)
+			ok = jpg_decode(jpg_h[0], data, n, bgbuf, BG_W, BG_H, BG_W) == 0;
+		free(data);
+		fclose(f);
+	}
+	if (!ok) {
+		for (int y = 0; y < BG_H; y++) {
+			u32 v = 12 + y * 20 / BG_H;
+			u32 c = (v << 16) | (v << 8) | (v * 2 + 8);
+			for (int x = 0; x < BG_W; x++) bgbuf[y * BG_W + x] = c;
 		}
 	}
 }
 
-static int text_width(const char *s, int scale) { return strlen(s) * (FONT_W - 3) * scale; }
-
-static void draw_center(u32 *dst, int y, int scale, u32 color, const char *s)
+/* Statusbildschirm (Suche, Verbinden, Fehler) auf dem Hintergrundbild */
+static void draw_status(const char *line1, const char *line2, int busy)
 {
-	draw_text(dst, (tgt_w - text_width(s, scale)) / 2, y, scale, color, s);
-}
-
-static void menu_value(int i, char *out, int n)
-{
-	switch (i) {
-	case 0: snprintf(out, n, "< %dp >", cfg_res); break;
-	case 1: snprintf(out, n, "< %d fps >", cfg_fps); break;
-	case 2: snprintf(out, n, "< %s >", cfg_quality >= 85 ? "Hoch" : cfg_quality >= 70 ? "Mittel" : "Niedrig"); break;
-	case 3: snprintf(out, n, "< %s >", cfg_audio ? "An" : "Aus"); break;
-	case 4: snprintf(out, n, "< %s >", show_stats ? "An" : "Aus"); break;
-	default: out[0] = 0;
-	}
-}
-
-/* Menue mittig in die aktuelle Flaeche (tgt_w x tgt_h) zeichnen */
-static void draw_menu(u32 *d)
-{
-	static const char *labels[MENU_ITEMS] = {
-		"Aufloesung", "Bildrate", "Qualitaet", "Ton", "Statistik", "PS3Stream beenden"
-	};
-	int sc = tgt_h >= 1000 ? 2 : 1;
-	int cw = (FONT_W - 3) * sc, lh = (FONT_H + 10) * sc;
-	int bw = 36 * cw, bh = lh * (MENU_ITEMS + 3);
-	int x0 = ((int)tgt_w - bw) / 2, y0 = ((int)tgt_h - bh) / 2;
-	fill_rect(d, x0 - 3 * sc, y0 - 3 * sc, bw + 6 * sc, bh + 6 * sc, 0x66b3ff);
-	fill_rect(d, x0, y0, bw, bh, 0x101828);
-	draw_text(d, x0 + cw, y0 + 6 * sc, sc, 0x66b3ff, "Einstellungen");
-	int y = y0 + lh + 8 * sc;
-	char v[32];
-	for (int i = 0; i < MENU_ITEMS; i++, y += lh) {
-		if (i == menu_sel) fill_rect(d, x0 + cw / 2, y - 3 * sc, bw - cw, lh - 4 * sc, 0x2a4a7a);
-		draw_text(d, x0 + cw, y, sc, i == MENU_ITEMS - 1 ? 0xff8080 : 0xffffff, labels[i]);
-		menu_value(i, v, sizeof v);
-		draw_text(d, x0 + bw - cw - text_width(v, sc), y, sc, 0xffe080, v);
-	}
-	draw_text(d, x0 + cw, y + 6 * sc, sc, 0x8090a0, "Links/Rechts aendern, O schliessen");
-}
-
-/* Statusbildschirm, solange kein Bild vom PC kommt */
-static void draw_status(const char *line1, const char *line2)
-{
+	int k = dec_idx;
+	surf s = { srcbufs[k], BG_W, BG_H };
+	memcpy(s.p, bgbuf, BG_W * BG_H * 4);
+	ui_state st = cur_ui();
+	scr_status(&s, &st, line1, line2, busy, (float)(now_us() % 1000000ULL) / 1000000.0f);
 	wait_flip();
-	u32 *d = fb[cur_fb];
-	tgt_w = disp_w; tgt_h = disp_h;
-	float k = disp_h / 720.0f;
-	int s1 = k >= 1.4f ? 3 : 2, s2 = k >= 1.4f ? 2 : 1;
-	for (u32 y = 0; y < disp_h; y++) {           /* dunkler Verlauf */
-		u32 v = 16 + y * 24 / disp_h;
-		u32 c = (v << 16) | (v << 8) | (v + 10);
-		u32 *p = d + y * disp_w;
-		for (u32 x = 0; x < disp_w; x++) p[x] = c;
-	}
-	int y = disp_h / 4;
-	draw_center(d, y, s1 + 1, 0x66b3ff, "PS3Stream");
-	y += FONT_H * (s1 + 1) + 30 * k;
-	draw_center(d, y, s1, 0xffffff, line1);
-	y += FONT_H * s1 + 12 * k;
-	if (line2) draw_center(d, y, s2, 0xb0b0b0, line2);
-
-	int by = disp_h - (FONT_H * s2 + 8) * 4 - 30 * k;
-	const char *help[] = {
-		"SELECT + Dreieck  =  Steam-Taste (Guide)",
-		"SELECT + R3       =  Einstellungen",
-		"SELECT + START + L1 + R1  =  Beenden",
-	};
-	for (int i = 0; i < 3; i++, by += FONT_H * s2 + 8)
-		draw_center(d, by, s2, 0x8090a0, help[i]);
-	if (menu_open) draw_menu(d);
+	blit_from(cur_fb, src_offs[k], BG_W, BG_H, BG_W * 4);
 	do_flip();
+	dec_idx ^= 1;
 }
 
 /* ------------------------------------------------------------------ JPEG */
@@ -998,17 +971,18 @@ int main(int argc, char **argv)
 	ioPadInit(7);
 	load_config();
 	init_screen();
-	draw_status("Starte ...", NULL);
+	jpg_setup(cfg_spu);
+	load_bg();
+	draw_status("Starte …", NULL, 1);
 
 	for (int i = 0; i < 3; i++) slots[i].buf = memalign(128, MAX_FRAME);
-	jpg_setup(cfg_spu);
 	strips_init();
 
 	int nr = net_init();
 	if (nr < 0) {
 		char msg[64];
 		snprintf(msg, sizeof msg, "Netzwerkfehler (%d)", nr);
-		while (running) { draw_status(msg, "Ist die PS3 mit dem Netzwerk verbunden?"); sysUtilCheckCallback(); usleep(200000); }
+		while (running) { draw_status(msg, "Ist die PS3 mit dem Netzwerk verbunden?", 0); sysUtilCheckCallback(); usleep(100000); }
 	}
 
 	if (nr == 0) get_own_address();
@@ -1023,7 +997,8 @@ int main(int argc, char **argv)
 	int disc_round = 0;
 	u32 shown = 0, fps_count = 0, decode_us_sum = 0, decode_err = 0;
 	u64 fps_t0 = now_us();
-	char stat_line[96] = "";
+	char stat_line[128] = "";
+	int streaming = 0;
 
 	while (running) {
 		sysUtilCheckCallback();
@@ -1031,8 +1006,8 @@ int main(int argc, char **argv)
 
 		if (!have_server) {
 			if (t - last_disc > 1000000) { send_discovery(disc_round++); last_disc = t; }
-			if (t - last_status > 250000) {
-				draw_status("Suche PC im Netzwerk ...", "Laeuft ps3stream_server auf dem PC?");
+			if (t - last_status > 33000) {
+				draw_status("Suche PC im Netzwerk …", "Läuft der PS3Stream-Server auf dem PC?", 1);
 				last_status = t;
 			}
 			usleep(5000);
@@ -1087,7 +1062,7 @@ int main(int argc, char **argv)
 			 * Puffer dec_idx wurde zuletzt vor zwei Bildern geblittet; der Blit ist sicher fertig,
 			 * weil vor dem letzten Blit auf den vorletzten Flip gewartet wurde. */
 			u32 *dst = srcbufs[dec_idx];
-			tgt_w = str_w; tgt_h = str_h;
+			surf sf = { dst, (int)str_w, (int)str_h };
 			u64 t0 = now_us();
 			main_stage = 5;
 			int r = decode_frame(s->buf, s->size, dst);
@@ -1102,15 +1077,20 @@ int main(int argc, char **argv)
 				set_hdr(&a.h, T_ACK);
 				a.sendtime = s->sendtime;
 				send_pkt(&a, sizeof a);
-				if (show_stats) {
-					fill_rect(dst, 8, 8, text_width(stat_line, 1) + 16, FONT_H + 8, 0x000000);
-					draw_text(dst, 16, 12, 1, 0x00ff80, stat_line);
+				if (!streaming) {
+					char m[96];
+					snprintf(m, sizeof m, "Verbunden mit %s", server_name);
+					toast(m);
+					streaming = 1;
 				}
-				if (menu_open) { draw_menu(dst); last_menu_draw = t; }
+				ui_state st = cur_ui();
+				if (show_stats) scr_stats(&sf, stat_line);
+				scr_toast(&sf, &st);
+				if (menu_open) { scr_menu(&sf, &st); last_menu_draw = t; }
 				main_stage = 1;
 				wait_flip();                  /* Zielpuffer darf nicht gerade angezeigt werden */
 				main_stage = 6;
-				blit_scaled(cur_fb, dec_idx);
+				blit_stream(cur_fb, dec_idx);
 				do_flip();
 				dec_idx ^= 1;
 				main_stage = 0;
@@ -1120,9 +1100,9 @@ int main(int argc, char **argv)
 			stat_decode_err = decode_err;
 
 			if (t - fps_t0 >= 1000000) {
-				snprintf(stat_line, sizeof stat_line, "%ux%u  %u fps  Dekodieren %.1f ms  verloren %u  Fehler %u  %s x%d",
-				         str_w, str_h, fps_count, fps_count ? decode_us_sum / 1000.0f / fps_count : 0.0f,
-				         frames_dropped, decode_err, cfg_spu ? "SPU" : "PPU", cur_strips);
+				snprintf(stat_line, sizeof stat_line, "%u fps  ·  %.1f ms  ·  %up  ·  %s×%d  ·  verloren %u  ·  Fehler %u",
+				         fps_count, fps_count ? decode_us_sum / 1000.0f / fps_count : 0.0f, str_h,
+				         cfg_spu ? "SPU" : "PPU", cur_strips, frames_dropped, decode_err);
 				fps_count = 0; decode_us_sum = 0; fps_t0 = t;
 			}
 			continue;
@@ -1132,19 +1112,27 @@ int main(int argc, char **argv)
 		if (menu_open && shown && t - last_menu_draw > 80000 && t - last_video_us < 2000000) {
 			wait_flip();
 			int last = dec_idx ^ 1;
-			tgt_w = str_w; tgt_h = str_h;
-			draw_menu(srcbufs[last]);
-			blit_scaled(cur_fb, last);
+			surf sf = { srcbufs[last], (int)str_w, (int)str_h };
+			ui_state st = cur_ui();
+			scr_menu(&sf, &st);
+			blit_stream(cur_fb, last);
 			do_flip();
 			last_menu_draw = t;
 		}
 
 		/* noch kein Bild oder Verbindung weg */
-		if (t - last_video_us > 2000000 && t - last_status > 250000) {
-			char l1[96];
-			snprintf(l1, sizeof l1, shown ? "Verbindung unterbrochen - %s" : "Verbinde mit %s ...", server_name);
+		if (t - last_video_us > 2000000 && t - last_status > 33000) {
+			char l1[96], l2[96];
+			streaming = 0;
+			if (shown) {
+				snprintf(l1, sizeof l1, "Verbindung unterbrochen");
+				snprintf(l2, sizeof l2, "Warte auf %s …", server_name);
+			} else {
+				snprintf(l1, sizeof l1, "Verbinde mit %s …", server_name);
+				snprintf(l2, sizeof l2, "Steam Big Picture startet automatisch auf dem PC");
+			}
 			main_stage = 7;
-			draw_status(l1, "Steam Big Picture startet automatisch auf dem PC");
+			draw_status(l1, l2, 1);
 			main_stage = 0;
 			last_status = t;
 		}

@@ -11,7 +11,8 @@ PS3Stream enthält **keinen** Code und keine Werkzeuge von Sony (kein offizielle
 | `tools/pkgcrypt.py` | Python-Portierung von `tools/ps3py/crypt.c` aus [PSL1GHT](https://github.com/ps3dev/PSL1GHT) (enthält nur den Algorithmus, keine Schlüssel) | MIT (PSL1GHT), siehe unten |
 | `ps3/Makefile`, `ps3/sfo.xml` | auf Basis der Vorlagen aus den PSL1GHT-Beispielen | MIT (PSL1GHT), siehe unten |
 | `ps3/source/main.c` | eigener Code. Die Nutzung der PSL1GHT-APIs (RSX, jpgdec, audio, pad, net) orientiert sich an den PSL1GHT-Beispielen | MIT |
-| `ps3/source/font.h`, `ps3/ICON0.PNG`, `ps3/pkgfiles/PIC1.PNG`, `docs/img/*` | gerendert mit den Schriften [DejaVu Sans / DejaVu Sans Mono](https://dejavu-fonts.github.io/) | [DejaVu-Lizenz](https://dejavu-fonts.github.io/License.html) (frei, auf Bitstream-Vera-Lizenz basierend); die Schriftdateien selbst sind nicht enthalten |
+| `ps3/source/font_aa.h`, `ps3/pkgfiles/USRDIR/bg.jpg`, `ps3/ICON0.PNG`, `ps3/pkgfiles/PIC1.PNG`, `docs/img/*` | Texte gerendert mit den Schriften [DejaVu Sans](https://dejavu-fonts.github.io/) | [DejaVu-Lizenz](https://dejavu-fonts.github.io/License.html) (frei, auf Bitstream-Vera-Lizenz basierend); die Schriftdateien selbst sind nicht enthalten |
+| TEgame-/TE-Logo (`ps3/source/te_logo.h`, `server/assets/te-mark.png`, `docs/img/te-mark.png`, `docs/img/tegame.png` und in den App-Grafiken) | Kennzeichen des Autors | **nicht** von der MIT-Lizenz umfasst; Nutzung nur als Teil dieses Projekts |
 
 ## In der fertigen PS3-App (Release-Dateien `PS3Stream.pkg` / `EBOOT.BIN`)
 

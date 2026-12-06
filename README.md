@@ -38,7 +38,11 @@ Steam Link läuft auf Handys, Fernsehern und dem Raspberry Pi, aber nicht auf de
 <table>
 <tr>
 <td width="50%"><img src="docs/img/pc-gui.png" alt="PC-Oberfläche"><br><sub>PC-Oberfläche: Monitorauswahl, Optionen und Live-Status</sub></td>
-<td width="50%"><img src="docs/img/ps3-menu.png" alt="Menü auf der PS3"><br><sub>Einstellungsmenü auf der PS3 (mit <code>tools/render_ps3_ui.py</code> aus derselben Schrift und demselben Layout nachgebildet)</sub></td>
+<td width="50%"><img src="docs/img/ps3-menu.png" alt="Menü auf der PS3"><br><sub>Einstellungsmenü auf der PS3 (gerendert mit dem Zeichen-Code der App, <code>tools/render_ps3_ui.py</code>)</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/ps3-status.png" alt="Startbildschirm der PS3-App"><br><sub>Start: Die App sucht den PC automatisch im Netzwerk.</sub></td>
+<td width="50%"><img src="docs/img/ps3-overlay.png" alt="Einblendungen über dem Stream"><br><sub>Über dem Stream: „Verbunden mit …“ und die Statistik-Leiste (SELECT + L3)</sub></td>
 </tr>
 </table>
 
@@ -87,7 +91,7 @@ Ausführlich mit allen Messwerten und PS3-Eigenheiten: **[docs/ARCHITEKTUR.md](d
 1. [Python](https://www.python.org/downloads/) installieren (beim Installieren „Add python.exe to PATH“ anhaken).
 2. [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) installieren.
 3. Dieses Repository herunterladen (grüner Button „Code“ → „Download ZIP“ oder `git clone`).
-4. **`server\setup.bat`** ausführen. Das legt eine Python-Umgebung an und installiert die Abhängigkeiten.
+4. **`server\setup.bat`** ausführen. Das legt eine Python-Umgebung an und installiert die Abhängigkeiten. Falls ViGEmBus noch fehlt, öffnet die Installation von `vgamepad` dabei den ViGEmBus-Installer. Einfach durchklicken.
 5. **`server\start_server.bat`** starten. Die Oberfläche öffnet sich und der Server läuft.
 6. Beim ersten Start fragt die Windows-Firewall nach: Zugriff im **privaten Netzwerk** erlauben (UDP 48100/48101, TCP 48101).
 
@@ -216,12 +220,15 @@ server/
 ps3/
   source/main.c         PS3-App (PSL1GHT): Netzwerk, Dekodierung, Anzeige, Controller, Ton, Menü
   source/protocol.h     Netzwerkprotokoll (gemeinsame Definition)
-  source/font.h         Bitmapschrift (erzeugt von tools/make_font.py)
+  source/ui.c           2D-Zeichenfunktionen (geglättete Schrift, Panels, Logo, Schalter)
+  source/screens.c      Bildschirme: Statusbild, Menü, Statistik, Einblendungen
+  source/font_aa.h      geglättete Schrift (erzeugt von tools/make_font.py)
+  pkgfiles/USRDIR/bg.jpg Hintergrund der App (erzeugt von tools/make_ui_assets.py)
   scripts/              Toolchain einrichten und bauen
 tools/
   fake_ps3.py           simuliert die PS3 zum Testen des Servers ohne Konsole
-  render_ps3_ui.py      rendert die PS3-Bildschirme für die Doku
-  make_font.py, make_icon.py, pkgcrypt.py
+  render_ps3_ui.py      rendert die PS3-Bildschirme mit dem echten App-Code (ui_preview.c) für die Doku
+  make_font.py, make_ui_assets.py, pkgcrypt.py
 docs/                   Projektseite (GitHub Pages) und ausführliche Doku
 ```
 
@@ -233,7 +240,9 @@ docs/                   Projektseite (GitHub Pages) und ausführliche Doku
 
 ## Lizenz
 
-[MIT](LICENSE). Verwendete Fremdkomponenten und ihre Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+[MIT](LICENSE). Ausgenommen ist das **TEgame-/TE-Logo**: Es ist das Kennzeichen des Autors und nicht von der MIT-Lizenz umfasst. Verwendete Fremdkomponenten und ihre Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+<p align="center"><img src="docs/img/tegame.png" height="40" alt="TEgame"><br><sub>Ein TEgame-Projekt</sub></p>
 
 ---
 

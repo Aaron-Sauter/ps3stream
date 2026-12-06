@@ -131,7 +131,12 @@ summary{cursor:pointer;font-weight:600}
 details p{color:var(--dim);margin:10px 0 0}
 
 footer{padding:40px 0 60px;color:var(--dim);font-size:.85rem;border-top:1px solid var(--line)}
-footer .wrap{display:flex;gap:24px;justify-content:space-between;flex-wrap:wrap}
+footer .wrap{display:flex;gap:24px;justify-content:space-between;flex-wrap:wrap;align-items:center}
+footer .te{display:flex;gap:10px;align-items:center;color:var(--fg)}
+footer .te img{border-radius:8px}
+footer .te i{font-style:normal;color:#ff8a3d}
+footer .te small{color:var(--dim)}
+.eyebrow .te{color:#ff8a3d}
 </style>
 </head>
 <body>
@@ -150,7 +155,7 @@ footer .wrap{display:flex;gap:24px;justify-content:space-between;flex-wrap:wrap}
 
 <header class="hero"><div class="wrap">
   <div>
-    <span class="eyebrow">Open-Source-Homebrew für PS3 + Windows</span>
+    <span class="eyebrow">Open-Source-Homebrew für PS3 + Windows · ein <span class="te">TEgame</span>-Projekt</span>
     <h1>Deine PC-Spiele.<br><span class="grad">Auf der PlayStation 3.</span></h1>
     <p class="lead">PS3Stream streamt deinen Windows-PC, zum Beispiel Steam Big Picture, auf eine gejailbreakte PS3, ähnlich wie Steam Link. Der DualShock 3 steuert den PC als Xbox-Controller.</p>
     <div class="cta">
@@ -165,7 +170,7 @@ footer .wrap{display:flex;gap:24px;justify-content:space-between;flex-wrap:wrap}
   </div>
   <div>
     <div class="tv"><img src="img/ps3-menu.png" alt="Einstellungsmenü der PS3-App"></div>
-    <p class="caption">Einstellungsmenü der PS3-App (mit <code>tools/render_ps3_ui.py</code> aus Schrift und Layout der App nachgebildet)</p>
+    <p class="caption">Einstellungsmenü der PS3-App (gerendert mit dem Zeichen-Code der App)</p>
   </div>
 </div></header>
 
@@ -251,8 +256,9 @@ footer .wrap{display:flex;gap:24px;justify-content:space-between;flex-wrap:wrap}
   <div class="shots">
     <figure><img src="img/pc-gui.png" alt="PC-Oberfläche von PS3Stream"><figcaption>PC-Oberfläche: Monitorauswahl (alle Monitore und Grafikkarten), Optionen und Live-Status</figcaption></figure>
     <div class="grid">
-      <figure><img src="img/ps3-status.png" alt="Startbildschirm der PS3-App"><figcaption>PS3-App beim Start: Sie sucht den PC automatisch im Netzwerk (nachgebildet).</figcaption></figure>
-      <figure><img src="img/ps3-menu.png" alt="Einstellungsmenü der PS3-App"><figcaption>Einstellungsmenü mit <kbd>SELECT</kbd> + <kbd>R3</kbd> (nachgebildet)</figcaption></figure>
+      <figure><img src="img/ps3-status.png" alt="Startbildschirm der PS3-App"><figcaption>PS3-App beim Start: Sie sucht den PC automatisch im Netzwerk.</figcaption></figure>
+      <figure><img src="img/ps3-overlay.png" alt="Einblendungen über dem Stream"><figcaption>Über dem Stream: „Verbunden mit …“ und die Statistik-Leiste (<kbd>SELECT</kbd> + <kbd>L3</kbd>)</figcaption></figure>
+      <figure><img src="img/ps3-menu720.png" alt="Einstellungsmenü der PS3-App"><figcaption>Einstellungsmenü mit <kbd>SELECT</kbd> + <kbd>R3</kbd>, direkt über dem Stream</figcaption></figure>
     </div>
   </div>
 </div></section>
@@ -299,6 +305,7 @@ setup.bat</pre></div>
 </div></section>
 
 <footer><div class="wrap">
+  <div class="te"><img src="img/te-mark.png" alt="" width="34" height="34"><span><b>TE</b><i>game</i><br><small>Ein TEgame-Projekt</small></span></div>
   <div>PS3Stream · <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/LICENSE">MIT-Lizenz</a> · <a href="https://github.com/Aaron-Sauter/ps3stream">Quellcode</a> · <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/THIRD_PARTY_NOTICES.md">Fremdkomponenten</a></div>
   <div style="max-width:560px">Inoffizielles Hobbyprojekt, nicht verbunden mit Sony Interactive Entertainment oder Valve. „PlayStation“, „PS3“ und „DualShock“ sind Marken von Sony Interactive Entertainment, „Steam“ ist eine Marke der Valve Corporation.</div>
 </div></footer>

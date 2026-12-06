@@ -76,9 +76,9 @@ Jeder Push baut die App mit denselben Skripten ([`.github/workflows/build.yml`](
 
 | Werkzeug | Zweck |
 |---|---|
-| `tools/make_font.py` | erzeugt `ps3/source/font.h` (16×24-Bitmapschrift) aus DejaVu Sans Mono Bold |
-| `tools/make_icon.py` | erzeugt `ps3/ICON0.PNG` und `ps3/pkgfiles/PIC1.PNG` |
-| `tools/render_ps3_ui.py` | rendert Status- und Menübildschirm der App als PNG (für die Doku) |
+| `tools/make_font.py` | erzeugt `ps3/source/font_aa.h` (geglättete Schrift in 6 Größen, mit Umlauten und PS-Tastensymbolen) aus DejaVu Sans |
+| `tools/make_ui_assets.py` | erzeugt Hintergrund `bg.jpg`, `ICON0.PNG`, `PIC1.PNG`, das TEgame-Logo (`te_logo.h`) und die Logos für PC-Oberfläche und Doku |
+| `tools/render_ps3_ui.py` | baut `tools/ui_preview.c` mit dem echten Zeichen-Code der App (`ui.c`, `screens.c`) für den PC und rendert die Bildschirme als PNG. Braucht einen C-Compiler (`CC=gcc` oder `pip install ziglang`) |
 | `tools/fake_ps3.py` | simuliert die PS3 (gleiches Protokoll), um den Server ohne Konsole zu testen: `python tools/fake_ps3.py 127.0.0.1 10`. Den Server dabei mit `--no-bigpicture` starten. |
 
 ## App-Kennung
