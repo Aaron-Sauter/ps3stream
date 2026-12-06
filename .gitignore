@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+server/.venv/
+.venv/
+
+# Persoenliche Einstellungen der Oberflaeche
+server/gui_settings.json
+
+# PS3-Build (fertige Pakete gibt es unter Releases)
+ps3/build/
+ps3/dist/
+ps3/*.elf
+ps3/*.self
+ps3/*.pkg
+ps3/*.map
+
+# Lokale Ablagen
+release/
+_downloads/
+*.log

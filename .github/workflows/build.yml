@@ -1,0 +1,69 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ps3:
+    name: PS3-App (PSL1GHT)
+    runs-on: ubuntu-latest
+    env:
+      PS3DEV: ${{ github.workspace }}/../ps3dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain aus dem Cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PS3DEV }}
+          key: ps3dev-${{ runner.os }}-${{ hashFiles('ps3/scripts/setup-toolchain.sh', 'tools/pkgcrypt.py') }}
+
+      - name: Toolchain einrichten
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ./ps3/scripts/setup-toolchain.sh
+
+      - name: Bauen
+        run: ./ps3/scripts/build.sh
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS3Stream-ps3
+          path: |
+            ps3/dist/PS3Stream.pkg
+            ps3/dist/EBOOT.BIN
+            LICENSE
+            THIRD_PARTY_NOTICES.md
+
+      - name: An Release anhaengen (bei Tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "PS3Stream $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          cp LICENSE ps3/dist/LICENSE.txt && cp THIRD_PARTY_NOTICES.md ps3/dist/THIRD_PARTY_NOTICES.md
+          gh release upload "$GITHUB_REF_NAME" ps3/dist/PS3Stream.pkg ps3/dist/EBOOT.BIN ps3/dist/LICENSE.txt ps3/dist/THIRD_PARTY_NOTICES.md --clobber
+
+  server:
+    name: PC-Server (Syntax)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Abhaengigkeiten installieren
+        run: python -m pip install -r server/requirements.txt
+      - name: Syntax pruefen
+        run: |
+          python -m py_compile server/ps3stream_server.py server/ps3stream_gui.pyw tools/fake_ps3.py tools/pkgcrypt.py tools/render_ps3_ui.py
+          python server/ps3stream_server.py --help

@@ -1,0 +1,7 @@
+# PS3Stream PC-Server (Windows 10/11, Python 3.10+; getestet mit Python 3.12)
+dxcam>=0.3.0                    # Bildschirmaufnahme per DXGI Desktop Duplication
+simplejpeg>=1.10                # JPEG-Kodierung mit libjpeg-turbo
+opencv-python-headless>=4.8     # Skalieren auf die Stream-Aufloesung
+numpy>=1.26
+vgamepad>=0.1.0                 # virtueller Xbox-360-Controller (braucht den ViGEmBus-Treiber)
+PyAudioWPatch>=0.2.12           # Ton per WASAPI-Loopback
