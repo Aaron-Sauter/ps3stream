@@ -118,7 +118,7 @@ In LV2 bedeutet eine kleinere Zahl eine höhere Priorität. Die Netzwerk-Threads
 ## Oberfläche der PS3-App
 
 - **Hintergrund:** `bg.jpg` (1920×1080) liegt in `USRDIR`. Es wird beim Start mit demselben JPEG-Decoder geladen wie die Streambilder.
-- **Zeichnen:** `ui.c` zeichnet auf der CPU in Flächen im Hauptspeicher: geglättete Proportionalschrift (8-Bit-Alpha, 6 Größen), halbtransparente abgerundete Panels, Kreise, Schalter, Lade-Kreisel und das TEgame-Logo. Die Bildschirme selbst (Statusbild, Menü, Statistik, Einblendung „Verbunden mit …“) stehen in `screens.c`.
+- **Zeichnen:** `ui.c` zeichnet auf der CPU in Flächen im Hauptspeicher: geglättete Proportionalschrift (8-Bit-Alpha, 6 Größen), halbtransparente abgerundete Panels, Kreise, Schalter, Lade-Kreisel und das TEdev-Logo. Die Bildschirme selbst (Statusbild, Menü, Statistik, Einblendung „Verbunden mit …“) stehen in `screens.c`.
 - **Anzeige:** Statusbilder werden in 1920×1080 gezeichnet, das Menü direkt in die Streamfläche (720p oder 1080p). Der RSX skaliert alles auf die Fernseher-Auflösung.
 - **Vorschau am PC:** `tools/ui_preview.c` übersetzt `ui.c` und `screens.c` für Windows/Linux. Die Bilder in der Doku sind also mit dem echten App-Code gerendert.
 

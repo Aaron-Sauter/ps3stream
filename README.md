@@ -240,9 +240,9 @@ docs/                   Projektseite (GitHub Pages) und ausführliche Doku
 
 ## Lizenz
 
-[MIT](LICENSE). Ausgenommen ist das **TEgame-/TE-Logo**: Es ist das Kennzeichen des Autors und nicht von der MIT-Lizenz umfasst. Verwendete Fremdkomponenten und ihre Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+[MIT](LICENSE). Ausgenommen ist das **TEdev-/TE-Logo**: Es ist das Kennzeichen des Autors und nicht von der MIT-Lizenz umfasst. Verwendete Fremdkomponenten und ihre Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-<p align="center"><img src="docs/img/tegame.png" height="40" alt="TEgame"><br><sub>Ein TEgame-Projekt</sub></p>
+<p align="center"><img src="docs/img/tedev.png" height="40" alt="TEdev"><br><sub>Ein TEdev-Projekt</sub></p>
 
 ---
 

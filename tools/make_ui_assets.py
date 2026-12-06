@@ -4,13 +4,13 @@
 
 Ausgabe:
   ps3/pkgfiles/USRDIR/bg.jpg   Hintergrund der App (1920x1080), wird zur Laufzeit geladen
-  ps3/source/te_logo.h         TEgame-Logo als RGBA fuer das Menue (48/72 px)
+  ps3/source/te_logo.h         TEdev-Logo als RGBA fuer das Menue (48/72 px)
   ps3/ICON0.PNG                XMB-Icon (320x176)
   ps3/pkgfiles/PIC1.PNG        XMB-Hintergrund (1920x1080)
   server/assets/te-mark.png    Logo fuer die PC-Oberflaeche
-  docs/img/te-mark.png, docs/img/icon.png
+  docs/img/te-mark.png, docs/img/tedev.png, docs/img/icon.png
 
-Schriften: DejaVu (freie Lizenz). Das TEgame-Logo wird aus seinen Vektordaten gezeichnet.
+Schriften: DejaVu (freie Lizenz). Das TEdev-Logo wird aus seinen Vektordaten gezeichnet.
 """
 import math
 import os
@@ -23,7 +23,8 @@ BOLD = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
 REG = os.path.join(FONT_DIR, "DejaVuSans.ttf")
 
 BG0, BG1 = (10, 12, 24), (20, 24, 52)
-VIOLET, BLUE, ORANGE = (124, 108, 255), (95, 180, 255), (255, 138, 61)
+VIOLET, BLUE = (124, 108, 255), (95, 180, 255)
+TE_ACCENT = (61, 220, 151)   # TEdev-Gruen (#3DDC97)
 DIM, LINE = (154, 160, 198), (42, 49, 96)
 TE_DARK = (16, 19, 26)
 PS_GREEN, PS_RED, PS_BLUE, PS_PINK = (79, 209, 165), (255, 107, 107), (127, 178, 255), (255, 127, 208)
@@ -36,7 +37,7 @@ def out(*p):
 
 
 # ----------------------------------------------------------------- TE-Logo
-def te_mark(size, accent=ORANGE, bg=True):
+def te_mark(size, accent=TE_ACCENT, bg=True):
     """TE-Zeichen aus den SVG-Koordinaten (Raster 64x64), 4x ueberabgetastet."""
     ss = 4
     s = size * ss
@@ -59,8 +60,8 @@ def te_mark(size, accent=ORANGE, bg=True):
     return im.resize((size, size), Image.LANCZOS)
 
 
-def te_wordmark(height, div="game", accent=ORANGE, text_color=(255, 255, 255)):
-    """TE-Zeichen + Schriftzug 'TEgame'."""
+def te_wordmark(height, div="dev", accent=TE_ACCENT, text_color=(255, 255, 255)):
+    """TE-Zeichen + Schriftzug 'TEdev'."""
     mark = te_mark(height, accent)
     fb = ImageFont.truetype(BOLD, int(height * 0.62))
     fr = ImageFont.truetype(REG, int(height * 0.62))
@@ -228,7 +229,7 @@ def make_icon0():
 
 
 def make_logo_header():
-    lines = ["/* automatisch erzeugt von tools/make_ui_assets.py: TEgame-Logo (RGBA, nicht vormultipliziert) */",
+    lines = ["/* automatisch erzeugt von tools/make_ui_assets.py: TEdev-Logo (RGBA, nicht vormultipliziert) */",
              "#pragma once", "#include <stdint.h>"]
     for size in (48, 72):
         im = te_mark(size)
@@ -250,7 +251,11 @@ def main():
     make_logo_header()
     te_mark(64).save(out("server", "assets", "te-mark.png"))
     te_mark(128).save(out("docs", "img", "te-mark.png"))
-    te_wordmark(64).save(out("docs", "img", "tegame.png"))
+    wm = te_wordmark(64)
+    badge = Image.new("RGBA", (wm.size[0] + 36, wm.size[1] + 24), (0, 0, 0, 0))
+    ImageDraw.Draw(badge).rounded_rectangle([0, 0, badge.size[0] - 1, badge.size[1] - 1], radius=18, fill=TE_DARK + (255,))
+    badge.alpha_composite(wm, (12, 12))
+    badge.save(out("docs", "img", "tedev.png"))   # mit dunklem Grund: lesbar in hellem und dunklem GitHub-Design
     print("ok")
 
 

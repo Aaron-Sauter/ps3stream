@@ -3,14 +3,14 @@
 ## v1.1.0
 
 **PS3-App: neue Oberfläche**
-- gestalteter Hintergrund (Farbverläufe, Leuchteffekte, Tastenleiste) mit TEgame-Logo, geladen per JPEG-Decoder
+- gestalteter Hintergrund (Farbverläufe, Leuchteffekte, Tastenleiste) mit TEdev-Logo, geladen per JPEG-Decoder
 - geglättete Proportionalschrift in 6 Größen mit echten Umlauten und PS-Tastensymbolen
-- neues Einstellungsmenü: halbtransparentes Panel, TEgame-Logo, Auswahl-Hervorhebung, Schalter für Ton und Statistik, Tastenhinweise
+- neues Einstellungsmenü: halbtransparentes Panel, TEdev-Logo, Auswahl-Hervorhebung, Schalter für Ton und Statistik, Tastenhinweise
 - animierter Lade-Kreisel, Einblendung „Verbunden mit …“, neue Statistik-Leiste
 - neues XMB-Icon und XMB-Hintergrund
 
 **PC**
-- TEgame-Logo in der Oberfläche (Kopfzeile, Fenstersymbol)
+- TEdev-Logo in der Oberfläche (Kopfzeile, Fenstersymbol)
 
 **Projekt**
 - Doku-Bilder werden mit dem echten Zeichen-Code der App gerendert (`tools/ui_preview.c`)

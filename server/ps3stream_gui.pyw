@@ -22,7 +22,7 @@ NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 
 BG, PANEL, PANEL2, FG, DIM = "#0f1220", "#171b2e", "#1f2440", "#e8eaf6", "#8a90b4"
 ACCENT, OK, WARN, BAD = "#7c6cff", "#3ddc84", "#ffcc4d", "#ff5c7a"
-TE_ORANGE = "#ff8a3d"  # TEgame-Akzentfarbe
+TE_GREEN = "#3ddc97"  # TEdev-Akzentfarbe
 
 DEFAULTS = {"device": 0, "monitor": 0, "bigpicture": True, "audio": True, "stretch": False, "autostart": True}
 
@@ -90,7 +90,7 @@ class App:
         brand = tk.Frame(head, bg=BG)
         brand.pack(side="left", padx=(12, 0), pady=(8, 0))
         tk.Label(brand, text="TE", bg=BG, fg=FG, font=("Segoe UI", 10, "bold"), padx=0, bd=0).pack(side="left")
-        tk.Label(brand, text="game", bg=BG, fg=TE_ORANGE, font=("Segoe UI", 10), padx=0, bd=0).pack(side="left")
+        tk.Label(brand, text="dev", bg=BG, fg=TE_GREEN, font=("Segoe UI", 10), padx=0, bd=0).pack(side="left")
         self.btn = tk.Button(head, text="Stoppen", command=self.toggle, bg=ACCENT, fg="white", relief="flat",
                              activebackground="#6a5ae0", activeforeground="white", font=("Segoe UI", 10, "bold"),
                              padx=16, pady=4, cursor="hand2")

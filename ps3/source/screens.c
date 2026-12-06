@@ -37,15 +37,15 @@ void scr_menu(surf *s, const ui_state *st)
 	ui_rrect(s, x0, y0, W, H, r, C_PANEL, 250);
 	ui_rrect_line(s, x0, y0, W, H, r, big ? 2 : 1, C_VIOLET, 190);
 
-	/* Kopf: TEgame-Logo, Titel */
+	/* Kopf: TEdev-Logo, Titel */
 	int ls = big ? 72 : 48;
 	int ly = y0 + (headh - ls) / 2;
 	ui_logo(s, x0 + pad, ly, ls, 255);
 	int tx = x0 + pad + ls + (int)(22 * k);
 	ui_text(s, fT, tx, ly + ls / 2 + (int)(6 * k), C_WHITE, 255, "PS3Stream");
 	ui_text(s, fS, tx, ly + ls - (int)(2 * k), C_DIM, 255, "Einstellungen");
-	int tw = ui_text_w(fS, "game");
-	ui_text_r(s, fS, x0 + W - pad, ly + ls - (int)(2 * k), C_ORANGE, 255, "game");
+	int tw = ui_text_w(fS, "dev");
+	ui_text_r(s, fS, x0 + W - pad, ly + ls - (int)(2 * k), C_TE, 255, "dev");
 	ui_text_r(s, fS, x0 + W - pad - tw, ly + ls - (int)(2 * k), C_WHITE, 255, "TE");
 	ui_hgrad(s, x0 + pad, y0 + headh, W - 2 * pad, big ? 2 : 1, C_BLUE, C_VIOLET, 220);
 
@@ -57,7 +57,7 @@ void scr_menu(surf *s, const ui_state *st)
 		if (i == st->menu_sel) {
 			ui_rrect(s, x0 + pad / 2, ry + (int)(6 * k), W - pad, rowh - (int)(12 * k), (int)(16 * k), 0x262d5c, 235);
 			ui_rrect(s, x0 + pad / 2 + (int)(8 * k), ry + (int)(20 * k), (int)(6 * k) + 1, rowh - (int)(40 * k),
-			         (int)(3 * k) + 1, C_ORANGE, 255);
+			         (int)(3 * k) + 1, C_TE, 255);
 		}
 		u32 lc = i == MENU_ITEMS - 1 ? C_RED : (i == st->menu_sel ? C_WHITE : C_TEXT);
 		ui_text(s, fL, x0 + pad + (int)(16 * k), base, lc, 255, labels[i]);

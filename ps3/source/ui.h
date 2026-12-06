@@ -13,7 +13,7 @@ typedef struct { u32 *p; int w, h; } surf;
 #define C_DIM     0x9aa0c6
 #define C_VIOLET  0x7c6cff
 #define C_BLUE    0x5fb4ff
-#define C_ORANGE  0xff8a3d   /* TEgame */
+#define C_TE      0x3ddc97   /* TEdev-Gruen */
 #define C_GREEN   0x3ddc84
 #define C_RED     0xff5c7a
 #define C_PANEL   0x0d1024
@@ -37,7 +37,7 @@ void ui_text_c(surf *s, int font, int cx, int y, u32 c, int a, const char *t);
 void ui_text_r(surf *s, int font, int rx, int y, u32 c, int a, const char *t);
 int  ui_font_ascent(int font);
 
-/* TEgame-Logo (size 48 oder 72) */
+/* TEdev-Logo (size 48 oder 72) */
 void ui_logo(surf *s, int x, int y, int size, int a);
 
 /* Bausteine */

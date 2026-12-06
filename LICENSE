@@ -21,6 +21,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---
-Note: The TEgame / TE logo (in ps3/source/te_logo.h, server/assets/, docs/img/te-mark.png,
-docs/img/tegame.png and the generated app graphics) is the author's mark and is not licensed
+Note: The TEdev / TE logo (in ps3/source/te_logo.h, server/assets/, docs/img/te-mark.png,
+docs/img/tedev.png and the generated app graphics) is the author's mark and is not licensed
 under the MIT License above.
