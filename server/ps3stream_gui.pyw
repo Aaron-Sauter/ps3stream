@@ -1,7 +1,7 @@
-"""PS3Stream - Oberflaeche fuer den PC-Server.
+"""PS3Stream - window for the PC server.
 
-Startet ps3stream_server.py im Hintergrund, laesst den Monitor auswaehlen und zeigt
-Verbindung, Bildrate und Verzoegerung live an. Einstellungen in gui_settings.json.
+Starts ps3stream_server.py in the background, lets you pick the monitor and shows
+connection, frame rate and latency live. Settings are stored in gui_settings.json.
 """
 import json
 import os
@@ -22,7 +22,7 @@ NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 
 BG, PANEL, PANEL2, FG, DIM = "#0f1220", "#171b2e", "#1f2440", "#e8eaf6", "#8a90b4"
 ACCENT, OK, WARN, BAD = "#7c6cff", "#3ddc84", "#ffcc4d", "#ff5c7a"
-TE_GREEN = "#3ddc97"  # TEdev-Akzentfarbe
+TE_GREEN = "#3ddc97"  # TEdev accent color
 
 DEFAULTS = {"device": 0, "monitor": 0, "bigpicture": True, "audio": True, "stretch": False, "autostart": True}
 
@@ -70,7 +70,7 @@ class App:
             self.start()
         self.root.after(100, self.pump)
 
-    # ------------------------------------------------------------ Aufbau
+    # ------------------------------------------------------------ layout
     def card(self, parent, title):
         f = tk.Frame(parent, bg=PANEL, padx=16, pady=12)
         f.pack(fill="x", padx=16, pady=(0, 12))
@@ -91,12 +91,12 @@ class App:
         brand.pack(side="left", padx=(12, 0), pady=(8, 0))
         tk.Label(brand, text="TE", bg=BG, fg=FG, font=("Segoe UI", 10, "bold"), padx=0, bd=0).pack(side="left")
         tk.Label(brand, text="dev", bg=BG, fg=TE_GREEN, font=("Segoe UI", 10), padx=0, bd=0).pack(side="left")
-        self.btn = tk.Button(head, text="Stoppen", command=self.toggle, bg=ACCENT, fg="white", relief="flat",
+        self.btn = tk.Button(head, text="Stop", command=self.toggle, bg=ACCENT, fg="white", relief="flat",
                              activebackground="#6a5ae0", activeforeground="white", font=("Segoe UI", 10, "bold"),
                              padx=16, pady=4, cursor="hand2")
         self.btn.pack(side="right")
 
-        # Status
+        # status
         st = self.card(self.root, "STATUS")
         row = tk.Frame(st, bg=PANEL)
         row.pack(fill="x")
@@ -108,8 +108,8 @@ class App:
         grid = tk.Frame(st, bg=PANEL)
         grid.pack(fill="x", pady=(10, 0))
         self.metrics = {}
-        items = [("res", "Auflösung"), ("fps", "Bildrate (PS3)"), ("rtt", "Verzögerung"),
-                 ("mbit", "Datenrate"), ("dec", "PS3 dekodiert"), ("enc", "PC kodiert · Qualität")]
+        items = [("res", "Resolution"), ("fps", "Frame rate (PS3)"), ("rtt", "Latency"),
+                 ("mbit", "Data rate"), ("dec", "PS3 decode"), ("enc", "PC encode · quality")]
         for i, (k, label) in enumerate(items):
             cell = tk.Frame(grid, bg=PANEL2, padx=10, pady=8)
             cell.grid(row=i // 3, column=i % 3, sticky="nsew", padx=3, pady=3)
@@ -120,39 +120,39 @@ class App:
         for c in range(3):
             grid.columnconfigure(c, weight=1)
 
-        # Bildschirm
-        mon = self.card(self.root, "BILDSCHIRM, DER GESTREAMT WIRD")
+        # screen
+        mon = self.card(self.root, "SCREEN TO STREAM")
         self.mon_frame = tk.Frame(mon, bg=PANEL)
         self.mon_frame.pack(fill="x")
         self.mon_var = tk.StringVar()
         self.mon_hint = tk.Label(mon, text="", bg=PANEL, fg=DIM, font=("Segoe UI", 8), justify="left", wraplength=480)
         self.mon_hint.pack(anchor="w", pady=(6, 0))
 
-        # Optionen
-        opt = self.card(self.root, "OPTIONEN")
+        # options
+        opt = self.card(self.root, "OPTIONS")
         self.vars = {}
-        for key, text in [("bigpicture", "Steam Big Picture automatisch öffnen, wenn die PS3 verbindet"),
-                          ("audio", "Ton übertragen"),
-                          ("stretch", "Bild auf volle Fernseherfläche ziehen (statt schwarzer Balken)"),
-                          ("autostart", "Server beim Öffnen dieses Fensters sofort starten")]:
+        for key, text in [("bigpicture", "Open Steam Big Picture automatically when the PS3 connects"),
+                          ("audio", "Stream audio"),
+                          ("stretch", "Stretch the image to the full TV area (instead of black bars)"),
+                          ("autostart", "Start the server as soon as this window opens")]:
             v = tk.BooleanVar(value=self.cfg[key])
             cb = tk.Checkbutton(opt, text=text, variable=v, bg=PANEL, fg=FG, selectcolor=PANEL2,
                                 activebackground=PANEL, activeforeground=FG, font=("Segoe UI", 10),
                                 anchor="w", command=lambda k=key: self.option_changed(k))
             cb.pack(fill="x")
             self.vars[key] = v
-        tk.Button(opt, text="Steam Big Picture jetzt öffnen", command=lambda: os.startfile("steam://open/bigpicture"),
+        tk.Button(opt, text="Open Steam Big Picture now", command=lambda: os.startfile("steam://open/bigpicture"),
                   bg=PANEL2, fg=FG, relief="flat", activebackground=ACCENT, activeforeground="white",
                   font=("Segoe UI", 9), padx=10, pady=3, cursor="hand2").pack(anchor="w", pady=(8, 0))
 
-        # Protokoll
-        lg = self.card(self.root, "PROTOKOLL")
+        # log
+        lg = self.card(self.root, "LOG")
         self.log = tk.Text(lg, height=7, bg=PANEL2, fg=DIM, relief="flat", font=("Consolas", 9), wrap="word")
         self.log.pack(fill="both", expand=True)
         self.log.configure(state="disabled")
 
-        tk.Label(self.root, text="PS3: SELECT + R3 = Einstellungen  ·  SELECT + Dreieck = Steam-Taste  ·  "
-                                 "SELECT + START + L1 + R1 = Beenden",
+        tk.Label(self.root, text="PS3: SELECT + R3 = settings  ·  SELECT + triangle = Steam button  ·  "
+                                 "SELECT + START + L1 + R1 = quit",
                  bg=BG, fg=DIM, font=("Segoe UI", 8)).pack(pady=(0, 10))
 
     def refresh_monitors(self):
@@ -170,7 +170,7 @@ class App:
             form = "16:9" if abs(ratio - 16 / 9) < 0.05 else "21:9" if ratio > 2.2 else f"{ratio:.2f}:1"
             text = f'Monitor {i + 1}   {m["w"]}×{m["h"]}  ({form})'
             if m["primary"]:
-                text += "   · Hauptmonitor"
+                text += "   · primary"
             if multi_gpu:
                 text += f'   · {m["gpu"]}'
             tk.Radiobutton(self.mon_frame, text=text, value=key, variable=self.mon_var, bg=PANEL, fg=FG,
@@ -183,10 +183,10 @@ class App:
         d, o = (int(x) for x in self.mon_var.get().split(":"))
         m = next((m for m in self.mons if m["device"] == d and m["output"] == o), None)
         if m and m["h"] and abs(m["w"] / m["h"] - 16 / 9) > 0.05:
-            self.mon_hint.config(text="Tipp: Dieser Monitor ist nicht 16:9. Auf dem Fernseher gibt es schwarze Balken, "
-                                      "außer du aktivierst unten „Bild auf volle Fernseherfläche ziehen“.")
+            self.mon_hint.config(text="Tip: this monitor is not 16:9. The TV will show black bars "
+                                      "unless you enable \"Stretch the image to the full TV area\" below.")
         else:
-            self.mon_hint.config(text="Passt genau auf den Fernseher (16:9), ohne Balken.")
+            self.mon_hint.config(text="Fits the TV exactly (16:9), no bars.")
 
     # ------------------------------------------------------------ Server
     def args(self):
@@ -208,8 +208,8 @@ class App:
                                      encoding="utf-8", errors="replace", bufsize=1, cwd=HERE, env=env,
                                      creationflags=NO_WINDOW)
         threading.Thread(target=self.reader, args=(self.proc,), daemon=True).start()
-        self.btn.config(text="Stoppen")
-        self.set_status("Warte auf die PS3 …", WARN)
+        self.btn.config(text="Stop")
+        self.set_status("Waiting for the PS3 …", WARN)
 
     def stop(self):
         p, self.proc = self.proc, None
@@ -219,8 +219,8 @@ class App:
                 p.wait(3)
             except subprocess.TimeoutExpired:
                 p.kill()
-        self.btn.config(text="Starten")
-        self.set_status("Gestoppt", DIM)
+        self.btn.config(text="Start")
+        self.set_status("Stopped", DIM)
         self.clear_metrics()
 
     def restart(self):
@@ -236,13 +236,13 @@ class App:
             self.lines.put((proc, line.rstrip()))
         self.lines.put((proc, None))
 
-    # ------------------------------------------------------------ Ereignisse
+    # ------------------------------------------------------------ events
     def monitor_changed(self):
         d, o = (int(x) for x in self.mon_var.get().split(":"))
         self.cfg["device"], self.cfg["monitor"] = d, o
         save_settings(self.cfg)
         self.update_hint()
-        self.restart()   # PS3 verbindet sich von selbst neu
+        self.restart()   # the PS3 reconnects by itself
 
     def option_changed(self, key):
         self.cfg[key] = self.vars[key].get()
@@ -254,7 +254,7 @@ class App:
         self.stop()
         self.root.destroy()
 
-    # ------------------------------------------------------------ Anzeige
+    # ------------------------------------------------------------ display
     def set_status(self, text, color):
         self.status.config(text=text)
         self.dot.itemconfig(self.dot_id, fill=color)
@@ -273,13 +273,13 @@ class App:
 
     def show_status(self, s):
         if not s["connected"]:
-            self.set_status("Warte auf die PS3 …  (PS3Stream auf der PS3 starten)", WARN)
+            self.set_status("Waiting for the PS3 …  (start PS3Stream on the PS3)", WARN)
             self.clear_metrics()
             return
         if not s["tcp"]:
-            self.set_status(f'PS3 {s["ps3"]} verbunden, Bildverbindung wird aufgebaut …', WARN)
+            self.set_status(f'PS3 {s["ps3"]} connected, opening video connection …', WARN)
         else:
-            self.set_status(f'Streamt zur PS3 ({s["ps3"]})', OK)
+            self.set_status(f'Streaming to the PS3 ({s["ps3"]})', OK)
         pv = s.get("ps3_view") or {}
         m = self.metrics
         m["res"].config(text=f'{s["w"]}×{s["h"]}' + (f' @ {s["fps"]}' if s["fps"] else ""))
@@ -307,8 +307,8 @@ class App:
                     continue
                 if line is None:
                     self.proc = None
-                    self.btn.config(text="Starten")
-                    self.set_status("Server beendet (siehe Protokoll)", BAD)
+                    self.btn.config(text="Start")
+                    self.set_status("Server stopped (see log)", BAD)
                     continue
                 if line.startswith("STATUS "):
                     try:

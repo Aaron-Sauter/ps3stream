@@ -1,14 +1,14 @@
 /*
- * PS3Stream - PC-Bildschirm (Steam Big Picture) auf der PS3 anzeigen, DualShock 3 an den PC.
- * Gegenstueck: server/ps3stream_server.py
+ * PS3Stream - shows the PC screen (Steam Big Picture) on the PS3 and sends the DualShock 3 to the PC.
+ * Counterpart: server/ps3stream_server.py
  *
- * Aufbau (alles auf niedrige Latenz ausgelegt):
- *  - video_thread: empfaengt die Bilder per TCP und legt sie lock-frei in einen Dreifachpuffer.
- *  - net_thread:   UDP: Suche nach dem PC, Ton, Einstellungen vom PC.
- *  - input_thread: fragt den Controller alle 4 ms ab und schickt Aenderungen sofort an den PC.
- *  - audio_thread: haelt den Tonpuffer der PS3 nur ~2 Bloecke (10 ms) voraus.
- *  - main:         dekodiert immer das NEUESTE Bild (4 Streifen parallel, SPU), zeichnet die
- *                  Oberflaeche (ui.c) darueber und laesst den RSX skalieren und flippen.
+ * Structure (everything is built for low latency):
+ *  - video_thread: receives frames over TCP and hands them lock-free to a triple buffer.
+ *  - net_thread:   UDP: PC discovery, audio, settings from the PC.
+ *  - input_thread: polls the controller every 4 ms and sends changes to the PC immediately.
+ *  - audio_thread: keeps the PS3 audio buffer only ~2 blocks (10 ms) ahead.
+ *  - main:         always decodes the NEWEST frame (4 strips in parallel, SPU), draws the
+ *                  UI (ui.c) on top and lets the RSX scale and flip.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,28 +48,28 @@
 #define BG_W         1920
 #define BG_H         1080
 
-/* ------------------------------------------------------------------ Zustand */
+/* ------------------------------------------------------------------ State */
 
 static volatile int running = 1;
 static int sock = -1;
 
-/* Einstellungen (config.txt) */
+/* Settings (config.txt) */
 static char cfg_server[64] = "";
 static int cfg_fps = 60, cfg_quality = 75, cfg_audio = 1, cfg_res = 720, cfg_spu = 0;
-static int cfg_tv = 0;                   /* Fernseher-Ausgabe: 0 = wie XMB, 720, 1080 */
+static int cfg_tv = 0;                   /* TV output: 0 = like the XMB, 720, 1080 */
 
 /* Server */
 static volatile int have_server = 0;
 static struct sockaddr_in server_addr;
 static char server_name[64] = "";
 
-/* Bild: Dreifachpuffer zwischen Netz und Anzeige */
+/* Video: triple buffer between network and display */
 typedef struct {
 	u8 *buf;
 	u32 frame, size, sendtime;
 } frame_slot;
 static frame_slot slots[3];
-static volatile u32 mid_slot = 1;      /* Bit 2 = "neues Bild liegt bereit" */
+static volatile u32 mid_slot = 1;      /* bit 2 = "new frame ready" */
 static u32 back_slot = 0, front_slot = 2;
 static volatile u64 last_video_us = 0;
 static volatile u32 frames_dropped = 0;
@@ -81,20 +81,20 @@ static void *net_pool = NULL;
 static u32 net_pool_size = 0;
 static volatile u32 net_loops = 0, net_errs = 0, net_last_errno = 0, net_bytes_ok = 0;
 static s32 net_bind_rc = -999, net_bind_port = 0;
-static volatile u32 main_stage = 0;
+static volatile u32 main_stage = 0;  /* 1 wait flip, 5 decode, 6 blit/flip, 7 status screen */
 static volatile int cfg_pending = 0;
 static pkt_config cfg_new;
-static int cur_strips = 1;  /* 1 warte Flip, 2 jpg oeffnen, 3 Kopf, 4 Parameter, 5 dekodieren, 6 Blit, 7 Status */
+static int cur_strips = 1;
 
-/* Ton: Ringpuffer zwischen Netz und Tonausgabe */
+/* Audio: ring buffer between network and audio output */
 static s16 audio_ring[AUDIO_RING][AUDIO_FRAMES * 2];
 static volatile u32 audio_w = 0, audio_r = 0;
 
-/* Anzeige */
+/* Display */
 static gcmContextData *context;
 static u32 disp_w, disp_h, pitch;
-static u32 str_w, str_h, str_pitch; /* Stream-Aufloesung */
-static u32 *srcbufs[2];             /* Dekodierziele im RSX-gemappten Hauptspeicher (Doppelpuffer) */
+static u32 str_w, str_h, str_pitch; /* stream resolution */
+static u32 *srcbufs[2];             /* decode targets in RSX-mapped main memory (double buffer) */
 static u32 src_offs[2];
 static int dec_idx = 0;
 static int scaling = 0;
@@ -102,7 +102,7 @@ static u32 *fb[2];
 static u32 fb_off[2];
 static int cur_fb = 0, flip_pending = 0;
 static u8 *host_mem = NULL;
-static u32 *bgbuf = NULL;           /* Hintergrundbild (bg.jpg), 1920x1080 im Hauptspeicher */
+static u32 *bgbuf = NULL;           /* background image (bg.jpg), 1920x1080 in main memory */
 static char toast_msg[96];
 static u64 toast_until = 0;
 static u8 orig_resolution = 0, changed_mode = 0;
@@ -110,32 +110,32 @@ static u8 orig_resolution = 0, changed_mode = 0;
 /* Controller */
 static volatile u32 cur_buttons = 0;
 static volatile int show_stats = 0;
-/* Menue */
+/* Menu */
 static volatile int menu_open = 0, menu_sel = 0, settings_dirty = 0;
 
 static u64 now_us(void) { return sysGetSystemTime(); }
 
-/* ------------------------------------------------------------------ Einstellungen */
+/* ------------------------------------------------------------------ Settings */
 
 static void save_config(void)
 {
 	FILE *f = fopen(APP_DIR "/config.txt", "w");
 	if (!f) return;
 	fprintf(f,
-	        "# PS3Stream Einstellungen (auch in der App: SELECT + R3)\n"
-	        "# server = IP des PCs (leer = automatisch suchen)\n"
+	        "# PS3Stream settings (also in the app: SELECT + R3)\n"
+	        "# server = IP of the PC (empty = find automatically)\n"
 	        "server=%s\n"
-	        "# Stream-Aufloesung: 720 oder 1080\n"
+	        "# stream resolution: 720 or 1080\n"
 	        "res=%d\n"
-	        "# Bildrate: 30 oder 60\n"
+	        "# frame rate: 30 or 60\n"
 	        "fps=%d\n"
-	        "# JPEG-Qualitaet 20-95 (Niedrig 60, Mittel 75, Hoch 90)\n"
+	        "# JPEG quality 20-95 (Low 60, Medium 75, High 90)\n"
 	        "quality=%d\n"
 	        "audio=%d\n"
 	        "stats=%d\n"
-	        "# Ausgabe an den Fernseher: auto (wie im XMB eingestellt), 720 oder 1080\n"
+	        "# TV output: auto (as set in the XMB), 720 or 1080\n"
 	        "tv=%s\n"
-	        "# 1 = JPEG-Dekodierung mit SPU-Unterstuetzung\n"
+	        "# 1 = JPEG decoding with SPU support\n"
 	        "jpgspu=%d\n",
 	        cfg_server, cfg_res, cfg_fps, cfg_quality, cfg_audio, show_stats,
 	        cfg_tv == 1080 ? "1080" : cfg_tv == 720 ? "720" : "auto", cfg_spu);
@@ -167,7 +167,7 @@ static void load_config(void)
 	cfg_res = cfg_res >= 1080 ? 1080 : 720;
 	if (cfg_quality < 20 || cfg_quality > 95) cfg_quality = 75;
 	if (cfg_tv != 720 && cfg_tv != 1080) cfg_tv = 0;
-	save_config();   /* alte Dateien auf das neue Format bringen */
+	save_config();   /* bring old files up to the current format */
 }
 
 static void res_size(int res, u32 *w, u32 *h)
@@ -176,7 +176,7 @@ static void res_size(int res, u32 *w, u32 *h)
 	else { *w = 1280; *h = 720; }
 }
 
-/* ------------------------------------------------------------------ Anzeige */
+/* ------------------------------------------------------------------ Display */
 
 static void wait_flip(void)
 {
@@ -200,7 +200,7 @@ static int pick_resolution(void)
 	videoState state;
 	videoGetState(0, 0, &state);
 	orig_resolution = state.displayMode.resolution;
-	if (!cfg_tv) return orig_resolution;     /* native Aufloesung wie im XMB (z. B. 1080p) */
+	if (!cfg_tv) return orig_resolution;     /* native resolution as in the XMB (e.g. 1080p) */
 	int want = cfg_tv == 1080 ? VIDEO_RESOLUTION_1080 : VIDEO_RESOLUTION_720;
 	if (videoGetResolutionAvailability(VIDEO_PRIMARY, want, VIDEO_ASPECT_AUTO, 0) == 1)
 		return want;
@@ -243,17 +243,17 @@ static void init_screen(void)
 	if (str_h > disp_h) str_h = disp_h;
 	str_pitch = str_w * 4;
 	scaling = str_w != disp_w || str_h != disp_h;
-	/* hinter dem Kommandopuffer (CB_SIZE) liegt noch genug gemappter Hauptspeicher */
+	/* behind the command buffer (CB_SIZE) there is enough mapped main memory left */
 	for (int i = 0; i < 2; i++) {
-		/* 2 MB + i * 10 MB: max. 1920x1080x4 = 8,3 MB pro Puffer, alles innerhalb HOST_SIZE */
+		/* 2 MB + i * 10 MB: max. 1920x1080x4 = 8.3 MB per buffer, all within HOST_SIZE */
 		srcbufs[i] = (u32 *)(host_mem + 2 * 1024 * 1024 + i * 10 * 1024 * 1024);
 		memset(srcbufs[i], 0, str_pitch * str_h);
 		rsxAddressToOffset(srcbufs[i], &src_offs[i]);
 	}
 }
 
-/* RSX holt eine Flaeche (w x h) aus dem Hauptspeicher und skaliert sie bilinear auf den ganzen
- * Bildschirm (kostet die CPU nichts) */
+/* The RSX fetches a surface (w x h) from main memory and scales it bilinearly to the whole
+ * screen (costs no CPU time) */
 static void blit_from(int target, u32 src_off, u32 w, u32 h, u32 spitch)
 {
 	gcmTransferScale sc;
@@ -301,7 +301,7 @@ static void restore_screen(void)
 	}
 }
 
-/* ------------------------------------------------------------------ Oberflaeche */
+/* ------------------------------------------------------------------ User interface */
 
 static void toast(const char *msg)
 {
@@ -309,7 +309,7 @@ static void toast(const char *msg)
 	toast_until = now_us() + 3000000;
 }
 
-/* aktueller Zustand fuer die Bildschirme in screens.c */
+/* current state for the screens in screens.c */
 static ui_state cur_ui(void)
 {
 	ui_state st;
@@ -325,14 +325,14 @@ static ui_state cur_ui(void)
 	return st;
 }
 
-/* Hintergrundbild laden (bg.jpg in USRDIR); ohne Datei ein Verlauf */
+/* load the background image (bg.jpg in USRDIR); a gradient if the file is missing */
 static void jpg_setup(int spu);
 static int jpg_decode(s32 h, const u8 *data, u32 size, u32 *dst, u32 dw, u32 dh, u32 stride);
 static s32 jpg_h[MAX_STRIPS];
 
 static void load_bg(void)
 {
-	bgbuf = (u32 *)(host_mem + 22 * 1024 * 1024);   /* hinter den beiden Bildpuffern, innerhalb HOST_SIZE */
+	bgbuf = (u32 *)(host_mem + 22 * 1024 * 1024);   /* behind the two frame buffers, within HOST_SIZE */
 	int ok = 0;
 	FILE *f = fopen(APP_DIR "/bg.jpg", "rb");
 	if (f) {
@@ -354,7 +354,7 @@ static void load_bg(void)
 	}
 }
 
-/* Statusbildschirm (Suche, Verbinden, Fehler) auf dem Hintergrundbild */
+/* status screen (searching, connecting, error) on top of the background image */
 static void draw_status(const char *line1, const char *line2, int busy)
 {
 	int k = dec_idx;
@@ -370,8 +370,8 @@ static void draw_status(const char *line1, const char *line2, int busy)
 
 /* ------------------------------------------------------------------ JPEG */
 
-/* Je Streifen ein eigener Decoder; Streifen 1..n-1 laufen in eigenen PPU-Threads
- * (die PPU hat 2 Hardware-Threads) bzw. mit SPU-Unterstuetzung auf den SPUs. */
+/* One decoder per strip; strips 1..n-1 run in their own PPU threads
+ * (the PPU has 2 hardware threads), with SPU support on the SPUs. */
 static s32 jpg_h[MAX_STRIPS] = { -1, -1, -1, -1 };
 static int jpg_h_spu = -1;
 
@@ -393,7 +393,7 @@ static int jpg_create(s32 *h, int spu)
 	return jpgDecCreate(h, &in, &out);
 }
 
-/* Decoder (neu) anlegen, nur wenn sich der SPU-Modus aendert. Nur aufrufen, wenn nichts dekodiert. */
+/* (Re)create the decoders, only when the SPU mode changes. Only call while nothing is decoding. */
 static void jpg_setup(int spu)
 {
 	if (jpg_h_spu == spu) return;
@@ -401,7 +401,7 @@ static void jpg_setup(int spu)
 		if (jpg_h[i] >= 0) { jpgDecDestroy(jpg_h[i]); jpg_h[i] = -1; }
 	for (int i = 0; i < MAX_STRIPS; i++) {
 		if (jpg_create(&jpg_h[i], spu) != 0) {
-			if (spu) { jpg_h_spu = -1; jpg_setup(0); return; }  /* SPU geht nicht -> PPU */
+			if (spu) { jpg_h_spu = -1; jpg_setup(0); return; }  /* SPU not available -> PPU */
 			jpg_h[i] = -1;
 		}
 	}
@@ -409,7 +409,7 @@ static void jpg_setup(int spu)
 	cfg_spu = spu;
 }
 
-/* Ein JPEG in dst (Zeilenabstand stride Pixel, Platz fuer dw x dh) dekodieren */
+/* decode one JPEG into dst (row stride in pixels, room for dw x dh) */
 static int jpg_decode(s32 h, const u8 *data, u32 size, u32 *dst, u32 dw, u32 dh, u32 stride)
 {
 	jpgDecSource src;
@@ -484,7 +484,7 @@ static void strips_init(void)
 	}
 }
 
-/* Ganzes Bild (1-4 Streifen) nach dst (str_w x str_h) dekodieren */
+/* decode a whole frame (1-4 strips) into dst (str_w x str_h) */
 static int decode_frame(const u8 *buf, u32 size, u32 *dst)
 {
 	if (size < sizeof(frame_hdr) + sizeof(strip_hdr)) return -10;
@@ -500,7 +500,7 @@ static int decode_frame(const u8 *buf, u32 size, u32 *dst)
 		off += sh[i].size;
 	}
 	if (n == 1) {
-		/* einzelnes Bild: vertikal zentrieren (z. B. kurz nach einem Aufloesungswechsel) */
+		/* single image: center vertically (e.g. right after a resolution change) */
 		u32 hh = sh[0].hgt ? sh[0].hgt : str_h;
 		u32 oy = hh < str_h ? (str_h - hh) / 2 : 0;
 		return jpg_decode(jpg_h[0], part[0], sh[0].size, dst + oy * str_w, str_w, str_h - oy, str_w);
@@ -520,7 +520,7 @@ static int decode_frame(const u8 *buf, u32 size, u32 *dst)
 	return ret;
 }
 
-/* ------------------------------------------------------------------ Netz */
+/* ------------------------------------------------------------------ Network */
 
 static void send_pkt(const void *p, int len)
 {
@@ -554,7 +554,7 @@ static void send_disc_to(u32 addr)
 	sendto(sock, &h, sizeof h, 0, (struct sockaddr *)&a, sizeof a);
 }
 
-/* Broadcast (global + Subnetz); falls das nicht durchkommt, alle Adressen im Subnetz einzeln fragen */
+/* broadcast (global + subnet); if that does not get through, ask every address in the subnet */
 static void send_discovery(int round)
 {
 	send_disc_to(htonl(INADDR_BROADCAST));
@@ -605,7 +605,7 @@ static void on_audio(const u8 *pkt, int len)
 	if (!cfg_audio) return;
 	if (len < (int)(sizeof(pkt_audio) + AUDIO_FRAMES * 4)) return;
 	u32 w = audio_w, r = audio_r;
-	if (w - r >= AUDIO_RING) return; /* voll -> neuere Bloecke verwerfen waere schlechter, aber Ueberlauf vermeiden */
+	if (w - r >= AUDIO_RING) return; /* full -> drop instead of overflowing */
 	memcpy(audio_ring[w % AUDIO_RING], pkt + sizeof(pkt_audio), AUDIO_FRAMES * 4);
 	__sync_synchronize();
 	audio_w = w + 1;
@@ -614,7 +614,7 @@ static void on_audio(const u8 *pkt, int len)
 static void net_thread(void *arg)
 {
 	(void)arg;
-	static u8 buf[65536 + 64];   /* grosse Datagramme: ein recvfrom pro ~60 KB statt pro 1,4 KB */
+	static u8 buf[65536 + 64];   /* room for large datagrams */
 	while (running) {
 		struct sockaddr_in from;
 		socklen_t fl = sizeof from;
@@ -652,7 +652,7 @@ static void net_thread(void *arg)
 	sysThreadExit(0);
 }
 
-/* ------------------------------------------------------------------ Bilder per TCP */
+/* ------------------------------------------------------------------ Frames over TCP */
 
 #ifndef TCP_NODELAY
 #define TCP_NODELAY 1
@@ -691,7 +691,7 @@ static void video_thread(void *arg)
 		}
 		video_sock = s;
 		tcp_connected = 1;
-		last_video_us = now_us();   /* Startzeit fuer die Haenger-Erkennung im Hauptthread */
+		last_video_us = now_us();   /* start time for the stall detection in the main thread */
 		while (running) {
 			if (recv_all(s, hb, 12) < 0) break;
 			u32 len = *(u32 *)hb, frame = *(u32 *)(hb + 4), st = *(u32 *)(hb + 8);
@@ -701,10 +701,10 @@ static void video_thread(void *arg)
 			sl->size = len; sl->frame = frame; sl->sendtime = st;
 			stat_video_pkts++;
 			net_bytes_ok += len;
-			/* fertig -> mit dem mittleren Puffer tauschen; Hauptthread nimmt immer das neueste */
+			/* done -> swap with the middle buffer; the main thread always takes the newest */
 			__sync_synchronize();
 			u32 old = __sync_lock_test_and_set(&mid_slot, back_slot | 4);
-			if (old & 4) frames_dropped++;   /* vorheriges wurde nie angezeigt (PS3 zu langsam) */
+			if (old & 4) frames_dropped++;   /* the previous one was never shown (PS3 too slow) */
 			back_slot = old & 3;
 			last_video_us = now_us();
 			stat_complete++;
@@ -717,8 +717,8 @@ static void video_thread(void *arg)
 	sysThreadExit(0);
 }
 
-/* PSL1GHTs netInitialize() gibt dem Netzwerk nur 128 KB fuer ALLE Socket-Puffer -> Paketverlust,
- * ENOBUFS und ~2 MB/s Obergrenze. Deshalb selbst mit grossem Speicherpool initialisieren. */
+/* PSL1GHT's netInitialize() gives the network only 128 KB for ALL socket buffers -> packet loss,
+ * ENOBUFS and a ~2 MB/s ceiling. So initialize it ourselves with a larger memory pool. */
 static int net_start(void)
 {
 	if (sysModuleLoad(SYSMODULE_NET) < 0) return -1;
@@ -732,7 +732,7 @@ static int net_start(void)
 		p.memory_size = sizes[i];
 		p.flags = 0;
 		if (netInitializeNetworkEx(&p) == 0) {
-			/* manche Groessen werden angenommen, danach geht aber socket() nicht -> pruefen */
+			/* some sizes are accepted, but socket() fails afterwards -> verify */
 			int t = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 			if (t >= 0) { close(t); net_pool_size = sizes[i]; return 0; }
 			netFinalizeNetwork();
@@ -740,7 +740,7 @@ static int net_start(void)
 		free(net_pool);
 		net_pool = NULL;
 	}
-	return netInitialize() < 0 ? -1 : 0;   /* Notfall: Standard (128 KB) */
+	return netInitialize() < 0 ? -1 : 0;   /* fallback: default (128 KB) */
 }
 
 static int net_init(void)
@@ -753,7 +753,7 @@ static int net_init(void)
 	setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
 	setsockopt(sock, SOL_SOCKET, SO_RCVBUF, &rcv, sizeof rcv);
 	struct sockaddr_in a;
-	/* fester Port: an Port 0 gebundene UDP-Sockets empfangen auf der PS3 nichts */
+	/* fixed port: UDP sockets bound to port 0 receive nothing on the PS3 */
 	for (int port = PORT_CLIENT; port < PORT_CLIENT + 10; port++) {
 		memset(&a, 0, sizeof a);
 		a.sin_family = AF_INET;
@@ -797,7 +797,7 @@ static void input_thread(void *arg)
 			if (info.status[i]) { port = i; break; }
 		if (port >= 0) {
 			if (!press_set[port]) { ioPadSetPressMode(port, PAD_PRESS_MODE_ON); press_set[port] = 1; }
-			if (ioPadGetData(port, &pd) == 0 && pd.len > 0) {   /* len 0 = keine Aenderung */
+			if (ioPadGetData(port, &pd) == 0 && pd.len > 0) {   /* len 0 = no change */
 				raw = 0;
 				if (pd.BTN_UP) raw |= B_UP;
 				if (pd.BTN_DOWN) raw |= B_DOWN;
@@ -815,16 +815,16 @@ static void input_thread(void *arg)
 				if (pd.BTN_SELECT) raw |= B_SELECT;
 				st[0] = pd.ANA_L_H; st[1] = pd.ANA_L_V;
 				st[2] = pd.ANA_R_H; st[3] = pd.ANA_R_V;
-				/* Druckwerte, falls vorhanden, sonst digital */
+				/* pressure values if available, otherwise digital */
 				st[4] = pd.PRE_L2 ? (pd.PRE_L2 > 255 ? 255 : pd.PRE_L2) : (pd.BTN_L2 ? 255 : 0);
 				st[5] = pd.PRE_R2 ? (pd.PRE_R2 > 255 ? 255 : pd.PRE_R2) : (pd.BTN_R2 ? 255 : 0);
 			}
 		}
 
-		/* Menue: SELECT + R3 oeffnen; solange offen geht nichts an den PC */
-		/* raw = echter Controller-Zustand (bleibt erhalten, ioPadGetData meldet nur Aenderungen),
-		 * eff/sst = was an den PC geht. raw darf hier NIE veraendert werden, sonst erscheint
-		 * eine gehaltene Taste beim naechsten Stick-Wackler als neuer Druck (Menue springt durch). */
+		/* menu: SELECT + R3 opens it; while open nothing is sent to the PC */
+		/* raw = real controller state (kept, ioPadGetData only reports changes),
+		 * eff/sst = what is sent to the PC. raw must NEVER be modified here, otherwise a held
+		 * button looks like a new press at the next stick wobble (menu skips through). */
 		u32 real_raw = raw, eff = raw;
 		u8 sst[6];
 		memcpy(sst, st, 6);
@@ -861,12 +861,12 @@ static void input_thread(void *arg)
 			eff = 0;
 			sst[0] = sst[1] = sst[2] = sst[3] = 128; sst[4] = sst[5] = 0;
 		}
-		/* Tasten, die beim Schliessen des Menues gedrueckt waren, erst nach dem Loslassen weitergeben */
+		/* buttons held while closing the menu are only passed on after they are released */
 		if (was_open && !menu_open) suppress = real_raw;
 		suppress &= real_raw;
 		eff &= ~suppress;
 
-		/* Sonderkombinationen mit SELECT */
+		/* special combinations with SELECT */
 		buttons = eff;
 		if (eff & B_SELECT) {
 			if (eff & B_TRIANGLE) buttons = (eff & ~(B_SELECT | B_TRIANGLE)) | B_GUIDE;
@@ -899,7 +899,7 @@ static void input_thread(void *arg)
 	sysThreadExit(0);
 }
 
-/* ------------------------------------------------------------------ Ton */
+/* ------------------------------------------------------------------ Audio */
 
 static void audio_thread(void *arg)
 {
@@ -929,10 +929,10 @@ static void audio_thread(void *arg)
 	while (running) {
 		if (sysEventQueueReceive(q, &ev, 20000) != 0) continue;
 		u64 rd = *(volatile u64 *)(u64)cfg.readIndex;
-		/* nur 2 Bloecke vor dem Lesezeiger schreiben = ca. 10 ms Hardware-Latenz */
+		/* write only 2 blocks ahead of the read pointer = about 10 ms hardware latency */
 		float *dst = base + ((rd + 2) % AUDIO_BLOCK_8) * 2 * AUDIO_BLOCK_SAMPLES;
 		u32 avail = audio_w - audio_r;
-		/* zu viel Rueckstand (Netz-Stau) -> aufholen, damit der Ton nicht nachhinkt */
+		/* too much backlog (network congestion) -> catch up so audio does not lag behind */
 		if (avail > 6) { audio_r = audio_w - 2; avail = 2; }
 		if (!primed && avail >= 2) primed = 1;
 		if (primed && avail > 0) {
@@ -941,7 +941,7 @@ static void audio_thread(void *arg)
 			__sync_synchronize();
 			audio_r++;
 		} else {
-			if (primed && avail == 0) primed = 0; /* Puffer leer -> kurz neu fuellen lassen */
+			if (primed && avail == 0) primed = 0; /* buffer empty -> let it refill briefly */
 			memset(dst, 0, 2 * AUDIO_BLOCK_SAMPLES * sizeof(float));
 		}
 	}
@@ -974,7 +974,7 @@ int main(int argc, char **argv)
 	init_screen();
 	jpg_setup(cfg_spu);
 	load_bg();
-	draw_status("Starte …", NULL, 1);
+	draw_status("Starting …", NULL, 1);
 
 	for (int i = 0; i < 3; i++) slots[i].buf = memalign(128, MAX_FRAME);
 	strips_init();
@@ -982,8 +982,8 @@ int main(int argc, char **argv)
 	int nr = net_init();
 	if (nr < 0) {
 		char msg[64];
-		snprintf(msg, sizeof msg, "Netzwerkfehler (%d)", nr);
-		while (running) { draw_status(msg, "Ist die PS3 mit dem Netzwerk verbunden?", 0); sysUtilCheckCallback(); usleep(100000); }
+		snprintf(msg, sizeof msg, "Network error (%d)", nr);
+		while (running) { draw_status(msg, "Is the PS3 connected to the network?", 0); sysUtilCheckCallback(); usleep(100000); }
 	}
 
 	if (nr == 0) get_own_address();
@@ -1009,7 +1009,7 @@ int main(int argc, char **argv)
 		if (!have_server) {
 			if (t - last_disc > 1000000) { send_discovery(disc_round++); last_disc = t; }
 			if (t - last_status > 33000) {
-				draw_status("Suche PC im Netzwerk …", "Läuft der PS3Stream-Server auf dem PC?", 1);
+				draw_status("Looking for the PC …", "Is the PS3Stream server running on the PC?", 1);
 				last_status = t;
 			}
 			usleep(5000);
@@ -1035,7 +1035,7 @@ int main(int argc, char **argv)
 		}
 
 		if (cfg_pending) {
-			/* Einstellungen vom PC uebernehmen (zwischen zwei Bildern, kein Decoder aktiv) */
+			/* apply settings from the PC (between two frames, no decoder active) */
 			u32 w = cfg_new.w & ~1u, h = cfg_new.hgt & ~1u;
 			if (w > disp_w) w = disp_w;
 			if (h > disp_h) h = disp_h;
@@ -1060,9 +1060,9 @@ int main(int argc, char **argv)
 			front_slot = old & 3;
 			__sync_synchronize();
 			frame_slot *s = &slots[front_slot];
-			/* Doppelpuffer: Dekodieren laeuft, waehrend der RSX noch auf den Bildwechsel wartet.
-			 * Puffer dec_idx wurde zuletzt vor zwei Bildern geblittet; der Blit ist sicher fertig,
-			 * weil vor dem letzten Blit auf den vorletzten Flip gewartet wurde. */
+			/* Double buffer: decoding runs while the RSX is still waiting for the flip.
+			 * Buffer dec_idx was last blitted two frames ago; that blit is certainly done
+			 * because we waited for the flip before the previous blit. */
 			u32 *dst = srcbufs[dec_idx];
 			surf sf = { dst, (int)str_w, (int)str_h };
 			u64 t0 = now_us();
@@ -1074,14 +1074,14 @@ int main(int argc, char **argv)
 				decode_err++;
 			}
 			if (r == 0) {
-				/* Bestaetigung fuer die Latenzmessung am PC */
+				/* acknowledgement for the latency measurement on the PC */
 				pkt_ack a;
 				set_hdr(&a.h, T_ACK);
 				a.sendtime = s->sendtime;
 				send_pkt(&a, sizeof a);
 				if (!streaming) {
 					char m[96];
-					snprintf(m, sizeof m, "Verbunden mit %s", server_name);
+					snprintf(m, sizeof m, "Connected to %s", server_name);
 					toast(m);
 					streaming = 1;
 				}
@@ -1092,7 +1092,7 @@ int main(int argc, char **argv)
 				if (menu_open) { scr_menu(&sf, &st); last_menu_draw = t; }
 				ui_us_sum += now_us() - tu;
 				main_stage = 1;
-				wait_flip();                  /* Zielpuffer darf nicht gerade angezeigt werden */
+				wait_flip();                  /* the target buffer must not be on screen right now */
 				main_stage = 6;
 				blit_stream(cur_fb, dec_idx);
 				do_flip();
@@ -1104,7 +1104,7 @@ int main(int argc, char **argv)
 			stat_decode_err = decode_err;
 
 			if (t - fps_t0 >= 1000000) {
-				snprintf(stat_line, sizeof stat_line, "%u fps  ·  %.1f ms  ·  UI %.1f ms  ·  %up  ·  %s×%d  ·  verloren %u",
+				snprintf(stat_line, sizeof stat_line, "%u fps  ·  %.1f ms  ·  UI %.1f ms  ·  %up  ·  %s×%d  ·  dropped %u",
 				         fps_count, fps_count ? decode_us_sum / 1000.0f / fps_count : 0.0f,
 				         fps_count ? ui_us_sum / 1000.0f / fps_count : 0.0f, str_h,
 				         cfg_spu ? "SPU" : "PPU", cur_strips, frames_dropped);
@@ -1113,7 +1113,7 @@ int main(int argc, char **argv)
 			continue;
 		}
 
-		/* Menue offen, aber gerade kein neues Bild: letztes Bild mit Menue neu zeigen */
+		/* menu open but no new frame right now: show the last frame again with the menu */
 		if (menu_open && shown && t - last_menu_draw > 80000 && t - last_video_us < 2000000) {
 			wait_flip();
 			int last = dec_idx ^ 1;
@@ -1125,23 +1125,23 @@ int main(int argc, char **argv)
 			last_menu_draw = t;
 		}
 
-		/* Bildverbindung haengt (z. B. PC-Server neu gestartet, die PS3 hat das Ende der TCP-Verbindung
-		 * nicht mitbekommen): Socket schliessen, video_thread verbindet sich sofort neu */
+		/* video connection stalled (e.g. the PC server was restarted and the PS3 missed the end of
+		 * the TCP connection): close the socket, video_thread reconnects right away */
 		if (tcp_connected && video_sock >= 0 && t - last_video_us > 3000000) {
 			shutdown(video_sock, SHUT_RDWR);
 			last_video_us = t;
 		}
 
-		/* noch kein Bild oder Verbindung weg */
+		/* no frame yet or connection lost */
 		if (t - last_video_us > 2000000 && t - last_status > 33000) {
 			char l1[96], l2[96];
 			streaming = 0;
 			if (shown) {
-				snprintf(l1, sizeof l1, "Verbindung unterbrochen");
-				snprintf(l2, sizeof l2, "Warte auf %s …", server_name);
+				snprintf(l1, sizeof l1, "Connection lost");
+				snprintf(l2, sizeof l2, "Waiting for %s …", server_name);
 			} else {
-				snprintf(l1, sizeof l1, "Verbinde mit %s …", server_name);
-				snprintf(l2, sizeof l2, "Steam Big Picture startet automatisch auf dem PC");
+				snprintf(l1, sizeof l1, "Connecting to %s …", server_name);
+				snprintf(l2, sizeof l2, "Steam Big Picture starts automatically on the PC");
 			}
 			main_stage = 7;
 			draw_status(l1, l2, 1);
@@ -1151,7 +1151,7 @@ int main(int argc, char **argv)
 		usleep(500);
 	}
 
-	/* Aufraeumen */
+	/* clean up */
 	pkt_hdr bye;
 	set_hdr(&bye, T_BYE);
 	send_pkt(&bye, sizeof bye);

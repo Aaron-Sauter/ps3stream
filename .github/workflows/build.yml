@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   ps3:
-    name: PS3-App (PSL1GHT)
+    name: PS3 app (PSL1GHT)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -20,21 +20,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Toolchain aus dem Cache
+      - name: Toolchain from cache
         id: cache
         uses: actions/cache@v4
         with:
           path: ${{ env.PS3DEV }}
           key: ps3dev-${{ runner.os }}-${{ hashFiles('ps3/scripts/setup-toolchain.sh', 'tools/pkgcrypt.py') }}
 
-      - name: Toolchain einrichten
+      - name: Set up toolchain
         if: steps.cache.outputs.cache-hit != 'true'
         run: ./ps3/scripts/setup-toolchain.sh
 
-      - name: Bauen
+      - name: Build
         run: ./ps3/scripts/build.sh
 
-      - name: Artefakt hochladen
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: PS3Stream-ps3
@@ -44,7 +44,7 @@ jobs:
             LICENSE
             THIRD_PARTY_NOTICES.md
 
-      - name: An Release anhaengen (bei Tag v*)
+      - name: Attach to release (on tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,7 +56,7 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" ps3/dist/PS3Stream.pkg ps3/dist/EBOOT.BIN ps3/dist/LICENSE.txt ps3/dist/THIRD_PARTY_NOTICES.md --clobber
 
   server:
-    name: PC-Server (Syntax)
+    name: PC server (syntax)
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -64,12 +64,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Abhaengigkeiten installieren
-        # vgamepad startet unter Windows beim Installieren den ViGEmBus-Installer (wartet auf Klicks) -> in der CI auslassen
+      - name: Install dependencies
+        # on Windows, installing vgamepad launches the ViGEmBus installer (waits for clicks) -> skip it in CI
         run: |
           (Get-Content server/requirements.txt) | Where-Object { $_ -notmatch '^vgamepad' } | Set-Content ci-requirements.txt
           python -m pip install -r ci-requirements.txt
-      - name: Syntax pruefen
+      - name: Check syntax
         run: |
           python -m py_compile server/ps3stream_server.py server/ps3stream_gui.pyw tools/fake_ps3.py tools/pkgcrypt.py tools/render_ps3_ui.py
           python server/ps3stream_server.py --help

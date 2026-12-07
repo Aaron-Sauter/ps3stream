@@ -1,7 +1,7 @@
-"""Reine Python-Version von PSL1GHTs pkgcrypt (tools/ps3py/crypt.c), damit kein Compiler/python3-dev noetig ist.
+"""Pure Python version of PSL1GHT's pkgcrypt (tools/ps3py/crypt.c), so no compiler/python3-dev is needed.
 
-Portiert aus PSL1GHT - Copyright (c) 2011 PSL1GHT Development Team, MIT-Lizenz
-(vollstaendiger Lizenztext in THIRD_PARTY_NOTICES.md). Enthaelt nur den Algorithmus, keine Schluessel.
+Ported from PSL1GHT - Copyright (c) 2011 PSL1GHT Development Team, MIT license
+(full license text in THIRD_PARTY_NOTICES.md). Contains only the algorithm, no keys.
 """
 import hashlib
 

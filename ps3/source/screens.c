@@ -1,10 +1,10 @@
-/* Bildschirme der PS3-App, siehe screens.h */
+/* Screens of the PS3 app, see screens.h */
 #include <stdio.h>
 #include "screens.h"
 
 const char *scr_quality_name(int quality)
 {
-	return quality >= 85 ? "Hoch" : quality >= 70 ? "Mittel" : "Niedrig";
+	return quality >= 85 ? "High" : quality >= 70 ? "Medium" : "Low";
 }
 
 static int foot_hint(surf *s, int f, int x, int y, const char *sym, u32 sc, int round, const char *label, float k)
@@ -23,7 +23,7 @@ static int foot_hint(surf *s, int f, int x, int y, const char *sym, u32 sc, int 
 void scr_menu(surf *s, const ui_state *st)
 {
 	static const char *labels[MENU_ITEMS] = {
-		"Auflösung", "Bildrate", "Qualität", "Ton", "Statistik", "PS3Stream beenden"
+		"Resolution", "Frame rate", "Quality", "Audio", "Statistics", "Quit PS3Stream"
 	};
 	int big = s->h >= 1000;
 	float k = s->h / 1080.0f;
@@ -33,26 +33,26 @@ void scr_menu(surf *s, const ui_state *st)
 	int x0 = (s->w - W) / 2, y0 = (s->h - H) / 2;
 	int r = (int)(28 * k), pad = (int)(38 * k);
 
-	/* Schatten nur als Rand rechts/unten (statt die ganze Flaeche zweimal zu ueberblenden) */
+	/* shadow only as an edge right/bottom (instead of blending the whole area twice) */
 	int so = (int)(10 * k) + 1;
 	ui_blend(s, x0 + r, y0 + H, W - r, so, 0x000000, 110);
 	ui_blend(s, x0 + W, y0 + r, so, H - r + so, 0x000000, 110);
-	ui_rrect(s, x0, y0, W, H, r, C_PANEL, 255);   /* deckend: kein Mischen noetig */
+	ui_rrect(s, x0, y0, W, H, r, C_PANEL, 255);   /* opaque: no blending needed */
 	ui_rrect_line(s, x0, y0, W, H, r, big ? 2 : 1, C_VIOLET, 190);
 
-	/* Kopf: TEdev-Logo, Titel */
+	/* header: TEdev logo, title */
 	int ls = big ? 72 : 48;
 	int ly = y0 + (headh - ls) / 2;
 	ui_logo(s, x0 + pad, ly, ls, 255);
 	int tx = x0 + pad + ls + (int)(22 * k);
 	ui_text(s, fT, tx, ly + ls / 2 + (int)(6 * k), C_WHITE, 255, "PS3Stream");
-	ui_text(s, fS, tx, ly + ls - (int)(2 * k), C_DIM, 255, "Einstellungen");
+	ui_text(s, fS, tx, ly + ls - (int)(2 * k), C_DIM, 255, "Settings");
 	int tw = ui_text_w(fS, "dev");
 	ui_text_r(s, fS, x0 + W - pad, ly + ls - (int)(2 * k), C_TE, 255, "dev");
 	ui_text_r(s, fS, x0 + W - pad - tw, ly + ls - (int)(2 * k), C_WHITE, 255, "TE");
 	ui_hgrad(s, x0 + pad, y0 + headh, W - 2 * pad, big ? 2 : 1, C_BLUE, C_VIOLET, 220);
 
-	/* Eintraege */
+	/* entries */
 	int y = y0 + headh + (int)(8 * k);
 	for (int i = 0; i < MENU_ITEMS; i++) {
 		int ry = y + i * rowh;
@@ -81,14 +81,14 @@ void scr_menu(surf *s, const ui_state *st)
 		}
 	}
 
-	/* Fuss: Tastenhinweise */
+	/* footer: button hints */
 	ui_blend(s, x0 + pad, y0 + H - foot, W - 2 * pad, 1, C_LINE, 255);
 	int fy = y0 + H - foot / 2 + ui_font_ascent(fS) / 2 - (int)(2 * k);
 	int x = x0 + pad;
-	x = foot_hint(s, fS, x, fy, "▲▼", C_DIM, 0, "Auswählen", k);
-	x = foot_hint(s, fS, x, fy, "◀▶", C_DIM, 0, "Ändern", k);
-	x = foot_hint(s, fS, x, fy, "✕", C_PS_X, 1, "Umschalten", k);
-	foot_hint(s, fS, x, fy, "○", C_PS_O, 1, "Schließen", k);
+	x = foot_hint(s, fS, x, fy, "▲▼", C_DIM, 0, "Select", k);
+	x = foot_hint(s, fS, x, fy, "◀▶", C_DIM, 0, "Change", k);
+	x = foot_hint(s, fS, x, fy, "✕", C_PS_X, 1, "Toggle", k);
+	foot_hint(s, fS, x, fy, "○", C_PS_O, 1, "Close", k);
 }
 
 void scr_stats(surf *s, const char *line)
@@ -113,7 +113,7 @@ void scr_toast(surf *s, const ui_state *st)
 	float k = s->h / 1080.0f;
 	int f = big ? F_BODYB : F_TEXTB, fc = big ? F_TEXTB : F_SMALL;
 	int h = (int)(68 * k), w = ui_text_w(f, st->toast) + h + (int)(44 * k);
-	int x = (s->w - w) / 2, y = (int)(104 * k);   /* unter der Statistik-Leiste */
+	int x = (s->w - w) / 2, y = (int)(104 * k);   /* below the statistics bar */
 	ui_rrect(s, x, y, w, h, h / 2, C_PANEL, a * 235 / 255);
 	ui_rrect_line(s, x, y, w, h, h / 2, big ? 2 : 1, C_GREEN, a * 200 / 255);
 	ui_circle(s, x + h / 2, y + h / 2, (int)(17 * k) + 1, C_GREEN, a);
@@ -133,8 +133,8 @@ void scr_status(surf *s, const ui_state *st, const char *line1, const char *line
 	ui_text_c(s, F_TITLE, cx, 720, C_WHITE, 255, line1);
 	if (line2) ui_text_c(s, F_BODY, cx, 776, C_DIM, 255, line2);
 	char info[96];
-	snprintf(info, sizeof info, "%dp · %d fps · Qualität %s · Ton %s", st->res, st->fps,
-	         scr_quality_name(st->quality), st->audio ? "an" : "aus");
+	snprintf(info, sizeof info, "%dp · %d fps · Quality %s · Audio %s", st->res, st->fps,
+	         scr_quality_name(st->quality), st->audio ? "on" : "off");
 	ui_text_r(s, F_TEXT, s->w - 60, 118, 0x6e74a0, 255, info);
 	if (st->menu_open) scr_menu(s, st);
 	scr_toast(s, st);

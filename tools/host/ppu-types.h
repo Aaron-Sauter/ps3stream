@@ -1,4 +1,4 @@
-/* Ersatz fuer <ppu-types.h> aus PSL1GHT, damit ui.c/screens.c auch am PC uebersetzen (tools/ui_preview.c) */
+/* Stand-in for <ppu-types.h> from PSL1GHT so ui.c/screens.c also compile on the PC (tools/ui_preview.c) */
 #pragma once
 #include <stdint.h>
 typedef uint8_t u8;

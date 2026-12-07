@@ -1,45 +1,51 @@
-# Änderungen
+# Changelog
+
+## v1.2.0
+
+- **English everywhere:** the PS3 app (menu, status screens, `config.txt`), the PC window, the server output, the documentation, the project page and all code comments are now in English.
+- Documentation files renamed: `docs/ARCHITECTURE.md`, `docs/BUILDING.md`, `docs/PROTOCOL.md`; console start script renamed to `server/start_server_console.bat`.
+- Fixed: the server's `-v` diagnostics showed a wrong main-thread stage.
 
 ## v1.1.1
 
-- **Automatische Qualität:** Der Server senkt die JPEG-Qualität, wenn die PS3 die eingestellte Bildrate nicht schafft (z. B. bei detailreichem Desktop in 1080p: vorher 18 fps, jetzt 60 fps), und hebt sie danach langsam wieder an. Abschaltbar mit `--no-auto-quality`. Die PC-Oberfläche zeigt die aktuelle Qualität.
-- **Fehler behoben:** Mit eingeblendeter Statistik oder offenem Menü sank die Bildrate. Das Zeichnen der Oberfläche ist jetzt deutlich schneller (Farbmischung ohne Division, Kantenglättung nur in den Ecken, deckendes Menü-Panel). Die Statistik zeigt die Zeichenzeit als „UI x ms“.
-- **Fehler behoben:** Nach einem Neustart des PC-Servers baute die PS3 die Bildverbindung nicht neu auf. Jetzt verbindet sie sich nach ca. 4 s von selbst.
+- **Automatic quality:** the server lowers the JPEG quality when the PS3 cannot keep up with the configured frame rate (e.g. a detailed desktop at 1080p: 18 fps before, 60 fps now) and slowly raises it again afterwards. Can be turned off with `--no-auto-quality`. The PC window shows the current quality.
+- **Fixed:** the frame rate dropped while the statistics bar or the menu was shown. Drawing the UI is now much faster (blending without division, anti-aliasing only in the corners, opaque menu panel). The statistics show the draw time as "UI x ms".
+- **Fixed:** after a restart of the PC server, the PS3 did not reopen the video connection. It now reconnects by itself after about 4 s.
 
 ## v1.1.0
 
-**PS3-App: neue Oberfläche**
-- gestalteter Hintergrund (Farbverläufe, Leuchteffekte, Tastenleiste) mit TEdev-Logo, geladen per JPEG-Decoder
-- geglättete Proportionalschrift in 6 Größen mit echten Umlauten und PS-Tastensymbolen
-- neues Einstellungsmenü: halbtransparentes Panel, TEdev-Logo, Auswahl-Hervorhebung, Schalter für Ton und Statistik, Tastenhinweise
-- animierter Lade-Kreisel, Einblendung „Verbunden mit …“, neue Statistik-Leiste
-- neues XMB-Icon und XMB-Hintergrund
+**PS3 app: new user interface**
+- designed background (gradients, glow effects, button bar) with the TEdev logo, loaded via the JPEG decoder
+- anti-aliased proportional font in 6 sizes with accented characters and PS button symbols
+- new settings menu: semi-transparent panel, TEdev logo, selection highlight, toggles for audio and statistics, button hints
+- animated loading spinner, "Connected to …" toast, new statistics bar
+- new XMB icon and XMB background
 
 **PC**
-- TEdev-Logo in der Oberfläche (Kopfzeile, Fenstersymbol)
+- TEdev logo in the window (header, window icon)
 
-**Projekt**
-- Doku-Bilder werden mit dem echten Zeichen-Code der App gerendert (`tools/ui_preview.c`)
-- CI: Windows-Prüfung ohne `vgamepad` (dessen Installer wartet sonst auf Eingaben)
+**Project**
+- documentation images are rendered with the app's real drawing code (`tools/ui_preview.c`)
+- CI: Windows check without `vgamepad` (its installer would otherwise wait for input)
 
 ## v1.0.0
 
-Erste öffentliche Version.
+First public version.
 
-**PS3-App**
-- Bild bis 1920×1080 bei 60 fps, Dekodierung von 4 JPEG-Streifen parallel auf den SPUs (1080p ~11,7 ms)
-- Ausgabe in der XMB-Auflösung, Skalierung und VSync-Flip über den RSX, doppelt gepufferte Dekodierung
-- Bilder per TCP mit Flusskontrolle, Ton und Controller per UDP
-- Einstellungsmenü (SELECT + R3): 720p/1080p, 30/60 fps, Qualität, Ton, Statistik
-- automatische Suche des PCs im Netzwerk (Broadcast, Subnetz, notfalls jede Adresse)
-- größerer Netzwerkspeicher über `netInitializeNetworkEx` (statt 128 KB aus `netInitialize`)
+**PS3 app**
+- video up to 1920×1080 at 60 fps, decoding of 4 JPEG strips in parallel on the SPUs (1080p ~11.7 ms)
+- output at the XMB resolution, scaling and VSync flip via the RSX, double-buffered decoding
+- video over TCP with flow control, audio and controller over UDP
+- settings menu (SELECT + R3): 720p/1080p, 30/60 fps, quality, audio, statistics
+- automatic discovery of the PC on the network (broadcast, subnet, every address if needed)
+- larger network memory via `netInitializeNetworkEx` (instead of 128 KB from `netInitialize`)
 
 **PC**
-- Oberfläche mit Monitorauswahl (alle Monitore/Grafikkarten), Optionen und Live-Status
-- DXGI-Aufnahme, JPEG-Kodierung mit libjpeg-turbo, virtueller Xbox-360-Controller (ViGEmBus)
-- Ton per WASAPI-Loopback: richtige Kanalzahl auch bei 7.1-Headsets, folgt dem Wechsel der Windows-Ausgabe
-- startet Steam Big Picture automatisch, `--bench` zum Durchmessen der PS3
+- window with monitor selection (all monitors/GPUs), options and live status
+- DXGI capture, JPEG encoding with libjpeg-turbo, virtual Xbox 360 controller (ViGEmBus)
+- audio via WASAPI loopback: correct channel count even with 7.1 headsets, follows changes of the Windows output
+- starts Steam Big Picture automatically, `--bench` to benchmark the PS3
 
-**Bauen**
-- `ps3/scripts/setup-toolchain.sh` und `build.sh`: reproduzierbarer Build auf aktuellem Linux (Python-3-Paketwerkzeuge, OpenSSL 1.1 nur lokal)
-- GitHub-Actions-Workflow baut die App und hängt sie an Releases an
+**Building**
+- `ps3/scripts/setup-toolchain.sh` and `build.sh`: reproducible build on current Linux (Python 3 packaging tools, OpenSSL 1.1 only locally)
+- GitHub Actions workflow builds the app and attaches it to releases

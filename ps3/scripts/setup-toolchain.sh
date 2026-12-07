@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Richtet die PS3-Toolchain (PSL1GHT) zum Bauen von PS3Stream ein.
+# Sets up the PS3 toolchain (PSL1GHT) for building PS3Stream.
 #
-#   ./ps3/scripts/setup-toolchain.sh                 # nach /usr/local/ps3dev (braucht Schreibrechte)
+#   ./ps3/scripts/setup-toolchain.sh                 # into /usr/local/ps3dev (needs write access)
 #   PS3DEV=$HOME/ps3dev ./ps3/scripts/setup-toolchain.sh
-#   ./ps3/scripts/setup-toolchain.sh /pfad/ps3dev.tar.gz   # bereits heruntergeladenes Archiv nutzen
+#   ./ps3/scripts/setup-toolchain.sh /path/ps3dev.tar.gz   # use an already downloaded archive
 #
-# Getestet unter Debian 12 und Ubuntu (x86_64). Benoetigt: curl, tar, make, python3, ar (binutils).
+# Tested on Debian 12 and Ubuntu (x86_64). Requires: curl, tar, make, python3, ar (binutils).
 #
-# Was das Skript macht:
-#  1. vorgebaute Toolchain von bucanero/ps3toolchain entpacken (gcc 7.2, PSL1GHT, portlibs)
-#  2. die Paket-Werkzeuge (pkg.py, sfo.py, ...) durch die Python-3-Versionen aus PSL1GHT ersetzen
-#     und das C-Modul pkgcrypt durch eine reine Python-Version (tools/pkgcrypt.py)
-#  3. make_self / make_self_npdrm / package_finalize brauchen OpenSSL 1.1, das aktuelle
-#     Distributionen nicht mehr haben -> libssl1.1 aus Debian 11 NUR neben die Toolchain legen
+# What the script does:
+#  1. unpack the prebuilt toolchain from bucanero/ps3toolchain (gcc 7.2, PSL1GHT, portlibs)
+#  2. replace the packaging tools (pkg.py, sfo.py, ...) with the Python 3 versions from PSL1GHT
+#     and the pkgcrypt C module with a pure Python version (tools/pkgcrypt.py)
+#  3. make_self / make_self_npdrm / package_finalize need OpenSSL 1.1, which current
+#     distributions no longer ship -> put libssl1.1 from Debian 11 ONLY next to the toolchain
 set -euo pipefail
 
 PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
@@ -28,35 +28,35 @@ REPO="$(cd "$HERE/../.." && pwd)"
 TARBALL="${1:-}"
 
 say() { printf '\033[1;35m==>\033[0m %s\n' "$*"; }
-die() { printf '\033[1;31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
+die() { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 
 for cmd in curl tar make python3 ar; do
-  command -v "$cmd" >/dev/null || die "'$cmd' fehlt (Debian/Ubuntu: apt install curl tar make python3 binutils)"
+  command -v "$cmd" >/dev/null || die "'$cmd' is missing (Debian/Ubuntu: apt install curl tar make python3 binutils)"
 done
-[ "$(uname -m)" = "x86_64" ] || die "die vorgebaute Toolchain gibt es nur fuer x86_64-Linux"
+[ "$(uname -m)" = "x86_64" ] || die "the prebuilt toolchain is only available for x86_64 Linux"
 
 if [ -e "$PS3DEV/ppu/bin/ppu-gcc" ] && [ "${FORCE:-0}" != 1 ]; then
-  die "$PS3DEV enthaelt schon eine Toolchain (FORCE=1 zum Ueberschreiben)"
+  die "$PS3DEV already contains a toolchain (FORCE=1 to overwrite)"
 fi
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# ---------------------------------------------------------------- 1. Toolchain
+# ---------------------------------------------------------------- 1. toolchain
 if [ -z "$TARBALL" ]; then
-  say "Lade Toolchain (~500 MB) ..."
+  say "Downloading toolchain (~500 MB) ..."
   curl -fL --retry 5 -C - -o "$TMP/ps3dev.tar.gz" "$TOOLCHAIN_URL"
   TARBALL="$TMP/ps3dev.tar.gz"
 fi
-say "Entpacke nach $PS3DEV ..."
+say "Unpacking to $PS3DEV ..."
 mkdir -p "$TMP/x"
 tar xzf "$TARBALL" -C "$TMP/x"
 mkdir -p "$PS3DEV"
 cp -a "$TMP/x/ps3dev/." "$PS3DEV/"
 rm -rf "$TMP/x"
 
-# ---------------------------------------------------------------- 2. Python-3-Paketwerkzeuge
-say "Paket-Werkzeuge auf Python 3 umstellen (PSL1GHT ${PSL1GHT_REV:0:8}) ..."
+# ---------------------------------------------------------------- 2. Python 3 packaging tools
+say "Switching packaging tools to Python 3 (PSL1GHT ${PSL1GHT_REV:0:8}) ..."
 BIN="$PS3DEV/bin"
 mkdir -p "$BIN/py2"
 for f in pkg.py sfo.py fself.py Struct.py; do
@@ -65,20 +65,20 @@ for f in pkg.py sfo.py fself.py Struct.py; do
   sed '1s|.*python.*|#!/usr/bin/env python3|' "$TMP/$f" > "$BIN/$f"
   chmod +x "$BIN/$f"
 done
-# altes Python-2-C-Modul weg, reine Python-Version rein
+# remove the old Python 2 C module, add the pure Python version
 for so in "$BIN"/pkgcrypt*.so; do [ -e "$so" ] && mv -f "$so" "$BIN/py2/"; done
 cp "$REPO/tools/pkgcrypt.py" "$BIN/pkgcrypt.py"
 
-# ---------------------------------------------------------------- 3. OpenSSL 1.1 lokal
+# ---------------------------------------------------------------- 3. local OpenSSL 1.1
 if ldconfig -p 2>/dev/null | grep -q 'libcrypto.so.1.1' && [ "${FORCE_COMPAT_SSL:-0}" != 1 ]; then
-  say "libssl1.1 ist im System vorhanden"
+  say "libssl1.1 is available on the system"
 else
-  say "libssl1.1 neben die Toolchain legen ..."
+  say "Putting libssl1.1 next to the toolchain ..."
   ok=0
   for u in "${LIBSSL_URLS[@]}"; do
     if curl -fsSL -o "$TMP/$LIBSSL_DEB" "$u"; then ok=1; break; fi
   done
-  [ "$ok" = 1 ] || die "libssl1.1 konnte nicht geladen werden"
+  [ "$ok" = 1 ] || die "could not download libssl1.1"
   (cd "$TMP" && ar x "$LIBSSL_DEB" && mkdir -p ssl && tar xf data.tar.* -C ssl)
   mkdir -p "$PS3DEV/compat"
   cp -a "$TMP"/ssl/usr/lib/x86_64-linux-gnu/lib{ssl,crypto}.so.1.1 "$PS3DEV/compat/"
@@ -86,7 +86,7 @@ else
     [ -f "$BIN/$b.bin" ] || mv "$BIN/$b" "$BIN/$b.bin"
     cat > "$BIN/$b" <<EOF
 #!/bin/sh
-# Wrapper: $b braucht OpenSSL 1.1 (liegt in \$PS3DEV/compat)
+# wrapper: $b needs OpenSSL 1.1 (located in \$PS3DEV/compat)
 DIR="\$(cd "\$(dirname "\$0")" && pwd)"
 LD_LIBRARY_PATH="\$DIR/../compat\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}" exec "\$DIR/$b.bin" "\$@"
 EOF
@@ -95,7 +95,7 @@ EOF
 fi
 
 "$PS3DEV/ppu/bin/ppu-gcc" --version | head -1
-say "Fertig. Zum Bauen:"
+say "Done. To build:"
 cat <<EOF
 
   export PS3DEV=$PS3DEV PSL1GHT=$PS3DEV

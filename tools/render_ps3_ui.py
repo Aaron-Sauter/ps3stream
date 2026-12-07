@@ -1,10 +1,10 @@
-"""Rendert die Bildschirme der PS3-App als PNG fuer die Doku - mit dem echten Zeichen-Code der App.
+"""Renders the PS3 app screens as PNGs for the docs - using the app's real drawing code.
 
-Baut tools/ui_preview.c zusammen mit ps3/source/ui.c und screens.c fuer den PC und rechnet
-das Ergebnis in PNGs um. Benoetigt einen C-Compiler: Umgebungsvariable CC (z. B. "gcc"),
-sonst wird "python -m ziglang cc" versucht (pip install ziglang).
+Builds tools/ui_preview.c together with ps3/source/ui.c and screens.c for the PC and converts
+the result into PNGs. Needs a C compiler: environment variable CC (e.g. "gcc"),
+otherwise "python -m ziglang cc" is tried (pip install ziglang).
 
-    python tools/render_ps3_ui.py [ausgabeordner]      (Standard: docs/img)
+    python tools/render_ps3_ui.py [output-dir]      (default: docs/img)
 """
 import os
 import shlex
@@ -37,7 +37,7 @@ def main():
         subprocess.run(cmd, check=True)
         bg = Image.open(os.path.join(ROOT, "ps3", "pkgfiles", "USRDIR", "bg.jpg")).convert("RGB").resize((W, H))
         raw = os.path.join(tmp, "bg.raw")
-        # u32 0x00RRGGBB im Speicher des PCs (Little Endian) = Bytes B, G, R, X
+        # u32 0x00RRGGBB in PC memory (little endian) = bytes B, G, R, X
         with open(raw, "wb") as f:
             f.write(bg.convert("RGBX").tobytes("raw", "BGRX"))
         subprocess.run([exe, raw, tmp], check=True)

@@ -1,26 +1,27 @@
-"""PS3Stream-Server: streamt den PC-Bildschirm (z. B. Steam Big Picture) an die PS3-App.
+"""PS3Stream server: streams the PC screen (e.g. Steam Big Picture) to the PS3 app.
 
-Auf niedrige Latenz ausgelegt:
-- Bild: DXGI-Desktop-Duplication (dxcam) -> skalieren -> 1-4 JPEG-Streifen (libjpeg-turbo via simplejpeg)
-  -> TCP. Flusskontrolle: hoechstens 2 Bilder unterwegs, bis die PS3 die Anzeige bestaetigt,
-  damit sich keine alten Bilder stauen. Die PS3 dekodiert die Streifen parallel (SPUs).
-- Ton: WASAPI-Loopback, 256-Sample-Bloecke (5,3 ms) per UDP.
-- Controller: Eingaben der PS3 gehen sofort an einen virtuellen Xbox-360-Controller (ViGEmBus),
-  Steam erkennt ihn ganz normal.
+Built for low latency:
+- Video: DXGI Desktop Duplication (dxcam) -> scale -> 1-4 JPEG strips (libjpeg-turbo via simplejpeg)
+  -> TCP. Flow control: at most 2 frames in flight until the PS3 confirms it displayed them,
+  so old frames never pile up. The PS3 decodes the strips in parallel (SPUs).
+- Audio: WASAPI loopback, 256-sample blocks (5.3 ms) over UDP.
+- Controller: input from the PS3 goes straight to a virtual Xbox 360 controller (ViGEmBus),
+  which Steam recognizes like a normal one.
+- Quality: lowered automatically when the PS3 cannot keep up with the frame rate.
 
-Protokoll (alle Zahlen Big-Endian, wie die PS3):
-  Kopf: b'P3' + typ (u8) + version (u8)
-  1 DISC_REQ   PS3 -> Broadcast :48100
-  2 DISC_RESP  PC  -> PS3        ip (4 Bytes) + name (utf-8)
+Protocol (all numbers big-endian, like the PS3):
+  header: b'P3' + type (u8) + version (u8)
+  1 DISC_REQ   PS3 -> broadcast :48100
+  2 DISC_RESP  PC  -> PS3        ip (4 bytes) + name (utf-8)
   3 HELLO      PS3 -> PC  :48101  w u16, h u16, fps u8, quality u8, audio u8, pad u8
   4 INPUT      PS3 -> PC  :48101  seq u32, buttons u32, lx ly rx ry l2 r2 u8, pad u16
-  Bilder: per TCP (PS3 verbindet sich zu PC:48101), je Bild len u32, frame u32, sendtime u32, Daten
-  6 AUDIO      PC  -> PS3         seq u32, 256 Frames s16 stereo
+  frames: over TCP (the PS3 connects to PC:48101), per frame len u32, frame u32, sendtime u32, data
+  6 AUDIO      PC  -> PS3         seq u32, 256 frames s16 stereo
   7 BYE        PS3 -> PC
-  8 ACK        PS3 -> PC  :48101  sendtime u32 (Bild wurde angezeigt -> Latenzmessung)
-  9 STAT       PS3 -> PC  :48101  Diagnosezaehler (siehe ps3/source/protocol.h)
- 10 CONFIG     PC  -> PS3         w u16, h u16, strips u8, spu u8, quality u8, fps u8 (live umschalten)
-Bilddaten: nstrips u8 + 3 pad, je Streifen (size u32, y u16, h u16), dann die JPEGs hintereinander.
+  8 ACK        PS3 -> PC  :48101  sendtime u32 (frame was displayed -> latency measurement)
+  9 STAT       PS3 -> PC  :48101  diagnostic counters (see ps3/source/protocol.h)
+ 10 CONFIG     PC  -> PS3         w u16, h u16, strips u8, spu u8, quality u8, fps u8 (change live)
+frame data: nstrips u8 + 3 pad, per strip (size u32, y u16, h u16), then the JPEGs back to back.
 """
 
 import argparse
@@ -42,10 +43,10 @@ AUDIO_FRAMES = 256
 
 T_DISC_REQ, T_DISC_RESP, T_HELLO, T_INPUT, T_AUDIO, T_BYE, T_ACK, T_STAT, T_CONFIG = 1, 2, 3, 4, 6, 7, 8, 9, 10
 
-STAGES = {0: "frei", 1: "wartet auf Flip", 2: "JPEG oeffnen", 3: "JPEG-Kopf", 4: "JPEG-Parameter",
-          5: "JPEG dekodieren", 6: "Blit/Flip", 7: "Statusbild"}
+STAGES = {0: "idle", 1: "waiting for flip", 2: "JPEG open", 3: "JPEG header", 4: "JPEG parameters",
+          5: "decoding JPEG", 6: "blit/flip", 7: "status screen"}
 
-# Tastenbits, identisch mit ps3/source/protocol.h
+# button bits, identical to ps3/source/protocol.h
 B_UP, B_DOWN, B_LEFT, B_RIGHT = 1 << 0, 1 << 1, 1 << 2, 1 << 3
 B_CROSS, B_CIRCLE, B_SQUARE, B_TRIANGLE = 1 << 4, 1 << 5, 1 << 6, 1 << 7
 B_L1, B_R1, B_L3, B_R3 = 1 << 8, 1 << 9, 1 << 10, 1 << 11
@@ -69,7 +70,7 @@ class Session:
         self.addr = addr
         self.w, self.h, self.fps, self.quality, self.audio = w, h, fps, quality, audio
         self.strips, self.spu = 1, 0
-        self.eq = quality          # tatsaechlich genutzte JPEG-Qualitaet (automatische Anpassung)
+        self.eq = quality          # JPEG quality actually used (automatic adjustment)
         self.config_time = 0.0
         self.last_seen = time.monotonic()
         self.alive = True
@@ -85,7 +86,7 @@ class Server:
         self.lock = threading.Lock()
         self.pad = None
         self.last_input_seq = -1
-        self.acked = None      # sendtime des zuletzt von der PS3 angezeigten Bildes
+        self.acked = None      # sendtime of the frame the PS3 displayed last
         self.ack_seen = False
         self.video_conn = None
         self.ps3_view = {}
@@ -94,7 +95,7 @@ class Server:
         self.bench_buf = None
         self.stats = {"frames": 0, "bytes": 0, "enc_ms": 0.0, "lat_sum": 0.0, "lat_n": 0}
 
-    # ---------- Netzwerk ----------
+    # ---------- network ----------
     def discovery_loop(self):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -103,7 +104,7 @@ class Server:
         while True:
             data, addr = s.recvfrom(64)
             if len(data) >= 4 and data[:2] == b"P3" and data[2] == T_DISC_REQ:
-                # eigene IP mitschicken (die PS3 kann die Absenderadresse nicht zuverlaessig lesen)
+                # include our own IP (the PS3 cannot read the sender address reliably)
                 try:
                     probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                     probe.connect((addr[0], 9))
@@ -112,14 +113,14 @@ class Server:
                 except OSError:
                     continue
                 s.sendto(hdr(T_DISC_RESP) + socket.inet_aton(my_ip) + name, addr)
-                log(f"Suchanfrage von {addr[0]} beantwortet ({my_ip})")
+                log(f"Answered discovery request from {addr[0]} ({my_ip})")
 
     def recv_loop(self):
         while True:
             try:
                 data, addr = self.sock.recvfrom(256)
             except OSError:
-                continue  # Windows meldet ICMP "Port unreachable" als Fehler
+                continue  # Windows reports ICMP "port unreachable" as an error
             if len(data) < 4 or data[:2] != b"P3":
                 continue
             t = data[2]
@@ -129,7 +130,7 @@ class Server:
                     s = self.session
                     if s and s.addr == addr:
                         s.last_seen = time.monotonic()
-                        # Kurz nach einer Umschaltung meldet die PS3 evtl. noch alte Werte -> ignorieren
+                        # right after a change the PS3 may still report old values -> ignore
                         if time.monotonic() - s.config_time > 3:
                             new = (w, h, fps, q, bool(audio))
                             old = (s.w, s.h, s.fps, s.quality, bool(s.audio))
@@ -142,14 +143,14 @@ class Server:
                                     s.audio = audio
                                     self.start_audio(s)
                                 s.audio = audio
-                                log(f"PS3-Einstellungen: {w}x{h} @ {fps} fps, Qualitaet {q}, "
-                                    f"Ton {'an' if audio else 'aus'}, {s.strips} Streifen")
+                                log(f"PS3 settings: {w}x{h} @ {fps} fps, quality {q}, "
+                                    f"audio {'on' if audio else 'off'}, {s.strips} strips")
                         continue
                     if s:
                         s.alive = False
                     self.session = Session(addr, w, h, fps, q, audio)
                     self.last_input_seq = -1
-                log(f"PS3 verbunden: {addr[0]}:{addr[1]}  {w}x{h} @ {fps} fps, Qualitaet {q}, Ton {'an' if audio else 'aus'}")
+                log(f"PS3 connected: {addr[0]}:{addr[1]}  {w}x{h} @ {fps} fps, quality {q}, audio {'on' if audio else 'off'}")
                 self.start_session_threads(self.session)
                 self.apply_defaults(self.session)
             elif t == T_INPUT and len(data) >= 20:
@@ -157,13 +158,13 @@ class Server:
                 if s and s.addr == addr:
                     s.last_seen = time.monotonic()
                     seq, buttons, lx, ly, rx, ry, l2, r2 = struct.unpack(">IIBBBBBB", data[4:18])
-                    # alte/verdrehte Pakete verwerfen (Wrap bei 2^32 erlaubt)
+                    # drop old/reordered packets (wrap at 2^32 allowed)
                     if self.last_input_seq >= 0 and ((seq - self.last_input_seq) & 0xFFFFFFFF) > 0x7FFFFFFF:
                         continue
                     self.last_input_seq = seq
                     self.apply_input(buttons, lx, ly, rx, ry, l2, r2)
             elif t == T_ACK and len(data) >= 8:
-                # PS3 hat ein Bild angezeigt: Zeit seit dem Absenden = Netz hin + Dekodieren + Netz zurueck
+                # PS3 displayed a frame: time since sending = network there + decoding + network back
                 (sent,) = struct.unpack(">I", data[4:8])
                 rtt = (ms() - sent) & 0xFFFFFFFF
                 if self.acked is None or ((sent - self.acked) & 0xFFFFFFFF) < 0x7FFFFFFF:
@@ -189,20 +190,20 @@ class Server:
                     self.bench_buf["inc"] += v[4] - prev[4]
                 if self.args.verbose and prev:
                     d = [v[i] - prev[i] for i in range(6)]
-                    log(f"  PS3: {d[0]} Bildpakete/s, {d[1]} Bilder komplett, {d[2]} angezeigt, "
-                        f"{d[3]} Dekodierfehler (letzter {v[6]:#x}), {d[4]} unvollst., {d[5]} Tonpakete, "
-                        f"Dekodieren {v[7] / 1000:.1f} ms, {'SPU' if v[8] & 1 else 'PPU'} x{(v[8] >> 16) & 0xff}"
-                        f"{', Umweg RAM' if v[8] & 2 else ''}, Hauptthread: {STAGES.get(v[8] >> 8, v[8] >> 8)}")
+                    log(f"  PS3: {d[0]} frames received/s, {d[1]} complete, {d[2]} shown, "
+                        f"{d[3]} decode errors (last {v[6]:#x}), {d[4]} dropped, {d[5]} audio packets, "
+                        f"decode {v[7] / 1000:.1f} ms, {'SPU' if v[8] & 1 else 'PPU'} x{(v[8] >> 16) & 0xff}, "
+                        f"main thread: {STAGES.get((v[8] >> 8) & 0xff, (v[8] >> 8) & 0xff)}")
                     if len(data) >= 64:
                         n = struct.unpack(">IIIIii", data[40:64])
-                        log(f"       Empfang: recvfrom {n[0]}x, Fehler {n[1]} (errno {n[2]}), ok {n[3]}, "
-                            f"Netzspeicher {n[4]} KB, Port {n[5]}")
+                        log(f"       receive: {n[0]} calls, errors {n[1]} (errno {n[2]}), ok {n[3]}, "
+                            f"network memory {n[4]} KB, port {n[5]}")
             elif t == T_BYE:
                 with self.lock:
                     if self.session and self.session.addr == addr:
                         self.session.alive = False
                         self.session = None
-                        log("PS3 hat die Verbindung beendet")
+                        log("PS3 closed the connection")
                 self.release_pad()
 
     def watchdog_loop(self):
@@ -213,7 +214,7 @@ class Server:
                 if s and time.monotonic() - s.last_seen > 3.0:
                     s.alive = False
                     self.session = None
-                    log("PS3 antwortet nicht mehr - Stream gestoppt")
+                    log("PS3 stopped responding - stream stopped")
                     self.release_pad()
             st = self.stats
             if self.args.status:
@@ -233,9 +234,9 @@ class Server:
                 }
                 print("STATUS " + json.dumps(status), flush=True)
             if self.args.verbose and st["frames"]:
-                lat = f", PS3 angezeigt nach {st['lat_sum'] / st['lat_n']:.0f} ms (inkl. Rueckweg)" if st["lat_n"] else ""
+                lat = f", shown on the PS3 after {st['lat_sum'] / st['lat_n']:.0f} ms (round trip)" if st["lat_n"] else ""
                 log(f"{st['frames'] * 2} fps, {st['bytes'] * 2 * 8 / 1e6:.1f} Mbit/s, "
-                    f"Kodieren {st['enc_ms'] / st['frames']:.1f} ms/Bild{lat}")
+                    f"encode {st['enc_ms'] / st['frames']:.1f} ms/frame{lat}")
             st["frames"] = st["bytes"] = st["lat_n"] = 0
             st["enc_ms"] = st["lat_sum"] = 0.0
 
@@ -247,7 +248,7 @@ class Server:
 
     @staticmethod
     def auto_strips(h):
-        # gemessen auf der PS3 (SPU-Dekodierung): 4 Streifen sind bei 720p und 1080p am schnellsten
+        # measured on the PS3 (SPU decoding): 4 strips are fastest at 720p and 1080p
         return 4
 
     def start_session_threads(self, s):
@@ -258,13 +259,13 @@ class Server:
             try:
                 os.startfile("steam://open/bigpicture")
             except OSError as e:
-                log("Steam Big Picture konnte nicht gestartet werden:", e)
+                log("Could not start Steam Big Picture:", e)
 
-    # ---------- automatische Qualitaet ----------
+    # ---------- automatic quality ----------
     def adapt_quality(self, s):
-        """Haelt die Bildrate: Zeigt die PS3 deutlich weniger Bilder als eingestellt (meist weil
-        detailreiche Bilder zu gross fuer die Leitung sind), sinkt die JPEG-Qualitaet; laeuft es
-        wieder fluessig, steigt sie langsam bis zur eingestellten Qualitaet."""
+        """Keeps the frame rate: if the PS3 shows clearly fewer frames than configured (usually
+        because detailed images are too large for the link), the JPEG quality drops; once it runs
+        smoothly again, it slowly rises back up to the configured quality."""
         pv = self.ps3_view or {}
         fps = pv.get("fps")
         if fps is None or not self.ack_seen or self.benching:
@@ -279,9 +280,9 @@ class Server:
         elif fps >= target * 0.95 and s.eq < s.quality and now - getattr(s, "q_down", 0) > 4:
             s.eq = min(s.quality, s.eq + 3)
         if s.eq != old and self.args.verbose:
-            log(f"Qualitaet {old} -> {s.eq} (PS3 zeigt {fps} von {target} fps)")
+            log(f"Quality {old} -> {s.eq} (PS3 shows {fps} of {target} fps)")
 
-    # ---------- Einstellungen / Benchmark ----------
+    # ---------- settings / benchmark ----------
     def push_config(self, s, w, h, strips, spu, quality=None):
         s.w, s.h, s.strips, s.spu = w, h, strips, spu
         if quality:
@@ -303,11 +304,11 @@ class Server:
         strips = a.strips or self.auto_strips(h)
         s.strips = strips
         if a.res or a.strips or a.spu is not None or a.quality:
-            # 255 = SPU-Einstellung der PS3 nicht anfassen
+            # 255 = leave the PS3 SPU setting unchanged
             self.push_config(s, w, h, strips, 255 if a.spu is None else a.spu, a.quality)
-        log(f"Stream: {w}x{h}, {strips} Streifen"
-            f"{'' if a.spu is None else (', Dekoder SPU' if a.spu else ', Dekoder PPU')}"
-            f"{f', Qualitaet {a.quality}' if a.quality else ''}")
+        log(f"Stream: {w}x{h}, {strips} strips"
+            f"{'' if a.spu is None else (', decoder SPU' if a.spu else ', decoder PPU')}"
+            f"{f', quality {a.quality}' if a.quality else ''}")
         if a.bench:
             threading.Thread(target=self.bench_loop, args=(s,), daemon=True).start()
             a.bench = False
@@ -323,7 +324,7 @@ class Server:
                 break
             time.sleep(0.1)
         self.benching = True
-        log("BENCHMARK startet (je Einstellung ca. 8 s) ...")
+        log("BENCHMARK starting (about 8 s per setting) ...")
         results = []
         for (w, h, n, spu) in configs:
             if not s.alive:
@@ -338,15 +339,15 @@ class Server:
             dec = sum(b["dec"]) / max(1, len(b["dec"]))
             rtt = sum(b["rtt"]) / max(1, len(b["rtt"]))
             results.append((w, h, n, spu, fps, dec, rtt, b["err"]))
-            log(f"BENCH {w}x{h} x{n} {'SPU' if spu else 'PPU'}: {fps:.0f} fps, Dekodieren {dec:.1f} ms, "
-                f"RTT {rtt:.0f} ms, Fehler {b['err']}, unvollst. {b['inc']}")
-        log("BENCHMARK Ergebnis:")
+            log(f"BENCH {w}x{h} x{n} {'SPU' if spu else 'PPU'}: {fps:.0f} fps, decode {dec:.1f} ms, "
+                f"RTT {rtt:.0f} ms, errors {b['err']}, dropped {b['inc']}")
+        log("BENCHMARK result:")
         for r in results:
-            log(f"  {r[0]}x{r[1]} x{r[2]} {'SPU' if r[3] else 'PPU'}: {r[4]:.0f} fps, {r[5]:.1f} ms, RTT {r[6]:.0f} ms, Fehler {r[7]}")
+            log(f"  {r[0]}x{r[1]} x{r[2]} {'SPU' if r[3] else 'PPU'}: {r[4]:.0f} fps, {r[5]:.1f} ms, RTT {r[6]:.0f} ms, errors {r[7]}")
         ok = [r for r in results if r[4] >= 55 and r[7] == 0] or results
         best = max(ok, key=lambda r: (r[0] * r[1], -r[6]))
         self.benching = False
-        log(f"BESTE: {best[0]}x{best[1]} x{best[2]} {'SPU' if best[3] else 'PPU'}")
+        log(f"BEST: {best[0]}x{best[1]} x{best[2]} {'SPU' if best[3] else 'PPU'}")
         self.push_config(s, orig[0], orig[1], self.auto_strips(orig[1]), 1)
 
     # ---------- Controller ----------
@@ -355,7 +356,7 @@ class Server:
             import vgamepad as vg
             self.vg = vg
             self.pad = vg.VX360Gamepad()
-            log("Virtueller Xbox-360-Controller angeschlossen")
+            log("Virtual Xbox 360 controller connected")
         return self.pad
 
     def release_pad(self):
@@ -370,7 +371,7 @@ class Server:
         try:
             pad = self.ensure_pad()
         except Exception as e:
-            log("Controller nicht verfuegbar (ViGEmBus installiert?):", e)
+            log("Controller not available (is ViGEmBus installed?):", e)
             self.pad = False
             return
         if pad is False:
@@ -405,7 +406,7 @@ class Server:
         pad.report.bRightTrigger = r2
         pad.update()
 
-    # ---------- Bild ----------
+    # ---------- video ----------
     def video_loop(self, s):
         import dxcam
         import simplejpeg
@@ -414,20 +415,20 @@ class Server:
         cam = dxcam.create(device_idx=self.args.device, output_idx=self.args.monitor,
                            output_color="BGRA", max_buffer_len=2)
         cam.start(target_fps=60, video_mode=True)
-        next_q = time.monotonic() + 3.0   # erst nach dem Anlaufen regeln
+        next_q = time.monotonic() + 3.0   # only regulate after start-up
         next_t = time.perf_counter()
         self.capture = f"{cam.width}x{cam.height}"
-        log(f"Bildschirm {cam.width}x{cam.height} wird aufgenommen (Grafikkarte {self.args.device}, Monitor {self.args.monitor})")
+        log(f"Capturing screen {cam.width}x{cam.height} (GPU {self.args.device}, monitor {self.args.monitor})")
         frame_id = 0
         addr = s.addr
         sock = self.sock
         self.ack_seen = False
         self.acked = None
-        pending = []  # sendtimes der Bilder, die die PS3 noch nicht angezeigt hat
+        pending = []  # sendtimes of frames the PS3 has not displayed yet
         try:
             while s.alive:
-                # Flusskontrolle: nur neues Bild schicken, wenn die PS3 hinterherkommt.
-                # So stauen sich keine alten Bilder (Latenz) und der PS3-Empfang laeuft nicht ueber.
+                # flow control: only send a new frame when the PS3 keeps up,
+                # so no old frames pile up (latency) and the PS3 receive side never overflows.
                 if self.ack_seen and self.args.inflight > 0:
                     deadline = time.perf_counter() + 0.5
                     while s.alive:
@@ -436,7 +437,7 @@ class Server:
                             pending = [p for p in pending if 0 < ((p - a) & 0xFFFFFFFF) < 0x80000000]
                         if len(pending) < self.args.inflight:
                             break
-                        if time.perf_counter() > deadline:  # PS3 haengt/Bild verloren -> weiter
+                        if time.perf_counter() > deadline:  # PS3 stalled / frame lost -> continue
                             pending.clear()
                             break
                         time.sleep(0.0005)
@@ -459,7 +460,7 @@ class Server:
                     if self.args.stretch:
                         img = cv2.resize(img, (s.w, s.h), interpolation=cv2.INTER_LINEAR)
                     else:
-                        # Seitenverhaeltnis behalten, Rest schwarz (z. B. 21:9-Monitor auf 16:9-TV)
+                        # keep the aspect ratio, rest black (e.g. 21:9 monitor on a 16:9 TV)
                         sh, sw = img.shape[:2]
                         k = min(s.w / sw, s.h / sh)
                         tw, th = max(2, int(sw * k)) & ~1, max(2, int(sh * k)) & ~1
@@ -488,12 +489,12 @@ class Server:
                 now = ms()
                 conn = self.video_conn
                 if conn is None:
-                    time.sleep(0.01)   # PS3 hat die TCP-Verbindung (noch) nicht aufgebaut
+                    time.sleep(0.01)   # the PS3 has not opened the TCP connection (yet)
                     continue
                 try:
                     conn.sendall(struct.pack(">III", size, frame_id, now) + jpg)
                 except OSError:
-                    log("TCP-Verbindung zur PS3 getrennt")
+                    log("TCP connection to the PS3 closed")
                     self.close_video_conn(conn)
                     continue
                 pending.append(now)
@@ -506,14 +507,14 @@ class Server:
             cam.stop()
             del cam
 
-    # ---------- Ton ----------
+    # ---------- audio ----------
     def audio_loop(self, s):
-        """WASAPI-Loopback der aktuellen Windows-Ausgabe. Probiert bei Fehlern andere Loopback-Geraete
-        und oeffnet neu, wenn die Standardausgabe gewechselt wird (z. B. Headset an/aus)."""
+        """WASAPI loopback of the current Windows output. Tries other loopback devices on errors
+        and reopens when the default output changes (e.g. headset on/off)."""
         try:
             import pyaudiowpatch as pyaudio
         except ImportError:
-            log("pyaudiowpatch fehlt - kein Ton")
+            log("pyaudiowpatch missing - no audio")
             s.audio_running = False
             return
         warned = False
@@ -524,16 +525,16 @@ class Server:
                     stream, dev, ch, rate, in_block = self.open_loopback(pa, pyaudio)
                     if stream is None:
                         if not warned:
-                            log("Ton: kein nutzbares Loopback-Geraet - neuer Versuch alle 3 s")
+                            log("Audio: no usable loopback device - retrying every 3 s")
                             warned = True
                         time.sleep(3)
                         continue
                     warned = False
-                    log(f"Ton: {dev['name']} ({rate} Hz, {ch} Kanaele)")
+                    log(f"Audio: {dev['name']} ({rate} Hz, {ch} channels)")
                     self.pump_audio(s, pa, pyaudio, stream, dev, ch, rate, in_block)
                     stream.close()
                 except Exception as e:
-                    log("Tonfehler:", e)
+                    log("Audio error:", e)
                     time.sleep(2)
                 finally:
                     pa.terminate()
@@ -555,7 +556,7 @@ class Server:
             pass
         for dev in cands:
             rate = int(dev["defaultSampleRate"])
-            ch = max(1, int(dev["maxInputChannels"]))   # Loopback muss mit der echten Kanalzahl geoeffnet werden
+            ch = max(1, int(dev["maxInputChannels"]))   # loopback must be opened with the real channel count
             in_block = max(64, round(AUDIO_FRAMES * rate / 48000))
             try:
                 st = pa.open(format=pyaudio.paInt16, channels=ch, rate=rate, input=True,
@@ -575,7 +576,7 @@ class Server:
         while s.alive and s.audio:
             if time.monotonic() > next_check:
                 next_check = time.monotonic() + 2
-                # Standardausgabe gewechselt? (PortAudio sieht das nur mit neuer Instanz)
+                # default output changed? (PortAudio only sees that with a new instance)
                 p2 = pyaudio.PyAudio()
                 try:
                     now_out = p2.get_device_info_by_index(
@@ -583,7 +584,7 @@ class Server:
                 finally:
                     p2.terminate()
                 if now_out not in dev["name"]:
-                    log(f"Ton: Windows-Ausgabe gewechselt zu {now_out}")
+                    log(f"Audio: Windows output changed to {now_out}")
                     return
             raw = stream.read(in_block, exception_on_overflow=False)
             a = np.frombuffer(raw, dtype=np.int16).reshape(-1, ch)
@@ -600,11 +601,11 @@ class Server:
                     self.sock.sendto(head + struct.pack(">I", seq) + blk.astype(">i2").tobytes(), s.addr)
                 except OSError:
                     pass
-            # zu viel Rueckstand -> verwerfen statt Latenz aufbauen
+            # too much backlog -> drop instead of building up latency
             if len(pending) > AUDIO_FRAMES * 4:
                 pending = pending[-AUDIO_FRAMES:]
 
-    # ---------- Bilder per TCP ----------
+    # ---------- frames over TCP ----------
     def tcp_accept_loop(self):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -613,12 +614,12 @@ class Server:
         while True:
             conn, addr = srv.accept()
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            # kleiner Sendepuffer: keine Bilder im Puffer stauen (Latenz)
+            # small send buffer: do not let frames pile up in the buffer (latency)
             conn.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 512 * 1024)
             old, self.video_conn = self.video_conn, conn
             if old:
                 self.close_video_conn(old)
-            log(f"Bild-Verbindung (TCP) von {addr[0]}")
+            log(f"Video connection (TCP) from {addr[0]}")
 
     def close_video_conn(self, conn):
         if self.video_conn is conn:
@@ -632,9 +633,9 @@ class Server:
         threading.Thread(target=self.tcp_accept_loop, daemon=True).start()
         threading.Thread(target=self.discovery_loop, daemon=True).start()
         threading.Thread(target=self.watchdog_loop, daemon=True).start()
-        log(f"PS3Stream-Server laeuft. Ports UDP {PORT_DISCOVERY}/{PORT_STREAM}, TCP {PORT_STREAM}. Warte auf die PS3 ...")
+        log(f"PS3Stream server running. Ports UDP {PORT_DISCOVERY}/{PORT_STREAM}, TCP {PORT_STREAM}. Waiting for the PS3 ...")
         for ip in local_ips():
-            log("  PC-Adresse:", ip)
+            log("  PC address:", ip)
         self.recv_loop()
 
 
@@ -649,7 +650,7 @@ def local_ips():
 
 
 def list_monitors():
-    """Monitore so, wie dxcam sie nummeriert (device_idx/output_idx)."""
+    """Monitors as dxcam numbers them (device_idx/output_idx)."""
     import re
     import dxcam
     gpus = {}
@@ -665,26 +666,26 @@ def list_monitors():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="PS3Stream-Server")
-    ap.add_argument("--monitor", type=int, default=0, help="Monitor-Nummer (0 = Hauptmonitor, siehe --list-monitors)")
-    ap.add_argument("--device", type=int, default=0, help="Grafikkarte (bei mehreren, siehe --list-monitors)")
-    ap.add_argument("--list-monitors", action="store_true", help="Monitore als JSON ausgeben und beenden")
-    ap.add_argument("--status", action="store_true", help="jede halbe Sekunde eine STATUS-JSON-Zeile (fuer die Oberflaeche)")
-    ap.add_argument("--name", default=None, help="Name, den die PS3 anzeigt")
-    ap.add_argument("--stretch", action="store_true", help="Bild auf volle TV-Flaeche ziehen statt schwarzer Balken")
-    ap.add_argument("--no-audio", action="store_true", help="Ton nicht streamen")
-    ap.add_argument("--no-bigpicture", action="store_true", help="Steam Big Picture nicht automatisch starten")
-    ap.add_argument("--res", default=None, help="Stream-Aufloesung erzwingen, z. B. 1280x720 (sonst Menue der PS3)")
-    ap.add_argument("--strips", type=int, default=None, help="JPEG-Streifen pro Bild 1-4 (sonst automatisch)")
-    ap.add_argument("--spu", type=int, default=1, help="1 = PS3 dekodiert mit SPU-Unterstuetzung (schnellste), 0 = nur PPU")
-    ap.add_argument("--quality", type=int, default=None, help="JPEG-Qualitaet 20-95 (sonst von der PS3)")
-    ap.add_argument("--bench", action="store_true", help="Aufloesung/Streifen/SPU auf der PS3 durchmessen")
+    ap = argparse.ArgumentParser(description="PS3Stream server")
+    ap.add_argument("--monitor", type=int, default=0, help="monitor number (0 = primary monitor, see --list-monitors)")
+    ap.add_argument("--device", type=int, default=0, help="GPU (if there are several, see --list-monitors)")
+    ap.add_argument("--list-monitors", action="store_true", help="print the monitors as JSON and exit")
+    ap.add_argument("--status", action="store_true", help="print a STATUS JSON line every half second (for the GUI)")
+    ap.add_argument("--name", default=None, help="name shown on the PS3")
+    ap.add_argument("--stretch", action="store_true", help="stretch the image to the full TV area instead of black bars")
+    ap.add_argument("--no-audio", action="store_true", help="do not stream audio")
+    ap.add_argument("--no-bigpicture", action="store_true", help="do not start Steam Big Picture automatically")
+    ap.add_argument("--res", default=None, help="force the stream resolution, e.g. 1280x720 (otherwise the PS3 menu decides)")
+    ap.add_argument("--strips", type=int, default=None, help="JPEG strips per frame 1-4 (otherwise automatic)")
+    ap.add_argument("--spu", type=int, default=1, help="1 = PS3 decodes with SPU support (fastest), 0 = PPU only")
+    ap.add_argument("--quality", type=int, default=None, help="JPEG quality 20-95 (otherwise from the PS3)")
+    ap.add_argument("--bench", action="store_true", help="benchmark resolutions/strips/SPU on the PS3")
     ap.add_argument("--no-auto-quality", action="store_true",
-                    help="JPEG-Qualitaet nicht automatisch absenken, wenn die PS3 die Bildrate nicht schafft")
-    ap.add_argument("--min-quality", type=int, default=35, help="Untergrenze der automatischen Qualitaet")
+                    help="do not lower the JPEG quality automatically when the PS3 cannot keep up")
+    ap.add_argument("--min-quality", type=int, default=35, help="lower limit of the automatic quality")
     ap.add_argument("--inflight", type=int, default=2,
-                    help="max. Bilder unterwegs, bevor die PS3 bestaetigt (0 = keine Flusskontrolle)")
-    ap.add_argument("-v", "--verbose", action="store_true", help="fps/Bitrate/Kodierzeit anzeigen")
+                    help="max. frames in flight before the PS3 confirms (0 = no flow control)")
+    ap.add_argument("-v", "--verbose", action="store_true", help="show fps/bitrate/encode time")
     args = ap.parse_args()
     if args.list_monitors:
         print(json.dumps(list_monitors()))

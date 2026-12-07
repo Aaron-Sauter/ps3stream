@@ -1,16 +1,16 @@
-"""Erzeugt alle Grafiken der PS3-App und des Projekts.
+"""Generates all graphics of the PS3 app and the project.
 
     python tools/make_ui_assets.py
 
-Ausgabe:
-  ps3/pkgfiles/USRDIR/bg.jpg   Hintergrund der App (1920x1080), wird zur Laufzeit geladen
-  ps3/source/te_logo.h         TEdev-Logo als RGBA fuer das Menue (48/72 px)
-  ps3/ICON0.PNG                XMB-Icon (320x176)
-  ps3/pkgfiles/PIC1.PNG        XMB-Hintergrund (1920x1080)
-  server/assets/te-mark.png    Logo fuer die PC-Oberflaeche
+Output:
+  ps3/pkgfiles/USRDIR/bg.jpg   app background (1920x1080), loaded at runtime
+  ps3/source/te_logo.h         TEdev logo as RGBA for the menu (48/72 px)
+  ps3/ICON0.PNG                XMB icon (320x176)
+  ps3/pkgfiles/PIC1.PNG        XMB background (1920x1080)
+  server/assets/te-mark.png    logo for the PC window
   docs/img/te-mark.png, docs/img/tedev.png, docs/img/icon.png
 
-Schriften: DejaVu (freie Lizenz). Das TEdev-Logo wird aus seinen Vektordaten gezeichnet.
+Fonts: DejaVu (free license). The TEdev logo is drawn from its vector data.
 """
 import math
 import os
@@ -24,7 +24,7 @@ REG = os.path.join(FONT_DIR, "DejaVuSans.ttf")
 
 BG0, BG1 = (10, 12, 24), (20, 24, 52)
 VIOLET, BLUE = (124, 108, 255), (95, 180, 255)
-TE_ACCENT = (61, 220, 151)   # TEdev-Gruen (#3DDC97)
+TE_ACCENT = (61, 220, 151)   # TEdev green (#3DDC97)
 DIM, LINE = (154, 160, 198), (42, 49, 96)
 TE_DARK = (16, 19, 26)
 PS_GREEN, PS_RED, PS_BLUE, PS_PINK = (79, 209, 165), (255, 107, 107), (127, 178, 255), (255, 127, 208)
@@ -36,9 +36,9 @@ def out(*p):
     return path
 
 
-# ----------------------------------------------------------------- TE-Logo
+# ----------------------------------------------------------------- TE logo
 def te_mark(size, accent=TE_ACCENT, bg=True):
-    """TE-Zeichen aus den SVG-Koordinaten (Raster 64x64), 4x ueberabgetastet."""
+    """TE mark from the SVG coordinates (64x64 grid), 4x supersampled."""
     ss = 4
     s = size * ss
     k = s / 64.0
@@ -51,17 +51,17 @@ def te_mark(size, accent=TE_ACCENT, bg=True):
     def r(x0, y0, x1, y1, c):
         d.rectangle([x0 * k, y0 * k, x1 * k - 1, y1 * k - 1], fill=c)
 
-    r(9, 12, 51, 19, white)        # T-Balken
-    r(17, 15.5, 24, 52, white)     # T-Stamm
-    r(30, 24, 51, 31, white)       # E oben
-    r(30, 24, 37, 52, white)       # E links
-    r(30, 45, 51, 52, white)       # E unten
-    r(30, 34.5, 47, 41.5, accent + (255,))  # Mittelstrich in Abteilungsfarbe
+    r(9, 12, 51, 19, white)        # T bar
+    r(17, 15.5, 24, 52, white)     # T stem
+    r(30, 24, 51, 31, white)       # E top
+    r(30, 24, 37, 52, white)       # E left
+    r(30, 45, 51, 52, white)       # E bottom
+    r(30, 34.5, 47, 41.5, accent + (255,))  # middle bar in the division color
     return im.resize((size, size), Image.LANCZOS)
 
 
 def te_wordmark(height, div="dev", accent=TE_ACCENT, text_color=(255, 255, 255)):
-    """TE-Zeichen + Schriftzug 'TEdev'."""
+    """TE mark + 'TEdev' wordmark."""
     mark = te_mark(height, accent)
     fb = ImageFont.truetype(BOLD, int(height * 0.62))
     fr = ImageFont.truetype(REG, int(height * 0.62))
@@ -76,7 +76,7 @@ def te_wordmark(height, div="dev", accent=TE_ACCENT, text_color=(255, 255, 255))
     return im
 
 
-# ----------------------------------------------------------------- Bausteine
+# ----------------------------------------------------------------- building blocks
 def gradient(w, h, top, bottom):
     g = Image.new("RGB", (1, h))
     for y in range(h):
@@ -102,7 +102,7 @@ def dots(img, step, alpha):
 
 
 def grad_text(img, xy, text, font, c0, c1, anchor="mm", glow_px=0):
-    """Text mit waagerechtem Farbverlauf (und optionalem Leuchten)."""
+    """Text with a horizontal color gradient (and optional glow)."""
     mask = Image.new("L", img.size, 0)
     ImageDraw.Draw(mask).text(xy, text, font=font, fill=255, anchor=anchor)
     box = mask.getbbox()
@@ -136,11 +136,11 @@ def hint_bar(img, y):
     ft = ImageFont.truetype(REG, 24)
     plus = ImageFont.truetype(REG, 22)
     hints = [
-        ([("SELECT", None), ("△", PS_GREEN)], "Steam-Taste"),
-        ([("SELECT", None), ("R3", None)], "Einstellungen"),
-        ([("SELECT", None), ("START", None), ("L1", None), ("R1", None)], "Beenden (halten)"),
+        ([("SELECT", None), ("△", PS_GREEN)], "Steam button"),
+        ([("SELECT", None), ("R3", None)], "Settings"),
+        ([("SELECT", None), ("START", None), ("L1", None), ("R1", None)], "Quit (hold)"),
     ]
-    # Breite messen
+    # measure width
     def measure(keys, text):
         w = 0
         for i, (k, _) in enumerate(keys):
@@ -181,13 +181,13 @@ def base_bg(w=1920, h=1080):
     return img
 
 
-# ----------------------------------------------------------------- Bilder
+# ----------------------------------------------------------------- images
 def make_bg(version):
     img = base_bg()
     w, h = img.size
     grad_text(img, (w // 2, 330), "PS3Stream", ImageFont.truetype(BOLD, 150), BLUE, VIOLET, glow_px=26)
     d = ImageDraw.Draw(img)
-    d.text((w // 2, 452), "PC-Spiele auf der PlayStation 3", font=ImageFont.truetype(REG, 36),
+    d.text((w // 2, 452), "PC games on the PlayStation 3", font=ImageFont.truetype(REG, 36),
            fill=DIM + (255,), anchor="mm")
     line = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ld = ImageDraw.Draw(line)
@@ -209,7 +209,7 @@ def make_pic1():
     d = ImageDraw.Draw(img)
     tv_play(d, 1460, 520, 3.4, (60, 70, 140, 255), 14)
     grad_text(img, (150, 470), "PS3Stream", ImageFont.truetype(BOLD, 120), BLUE, VIOLET, anchor="lm", glow_px=20)
-    d.text((156, 575), "PC-Spiele auf der PlayStation 3", font=ImageFont.truetype(REG, 40), fill=DIM + (255,), anchor="lm")
+    d.text((156, 575), "PC games on the PlayStation 3", font=ImageFont.truetype(REG, 40), fill=DIM + (255,), anchor="lm")
     img.alpha_composite(te_wordmark(60), (150, 900))
     img.convert("RGB").save(out("ps3", "pkgfiles", "PIC1.PNG"), optimize=True)
 
@@ -229,7 +229,7 @@ def make_icon0():
 
 
 def make_logo_header():
-    lines = ["/* automatisch erzeugt von tools/make_ui_assets.py: TEdev-Logo (RGBA, nicht vormultipliziert) */",
+    lines = ["/* generated by tools/make_ui_assets.py: TEdev logo (RGBA, not premultiplied) */",
              "#pragma once", "#include <stdint.h>"]
     for size in (48, 72):
         im = te_mark(size)
@@ -244,7 +244,7 @@ def make_logo_header():
 
 
 def main():
-    version = os.environ.get("PS3STREAM_VERSION", "v1.1.1")
+    version = os.environ.get("PS3STREAM_VERSION", "v1.2.0")
     make_bg(version)
     make_pic1()
     make_icon0()
@@ -255,7 +255,7 @@ def main():
     badge = Image.new("RGBA", (wm.size[0] + 36, wm.size[1] + 24), (0, 0, 0, 0))
     ImageDraw.Draw(badge).rounded_rectangle([0, 0, badge.size[0] - 1, badge.size[1] - 1], radius=18, fill=TE_DARK + (255,))
     badge.alpha_composite(wm, (12, 12))
-    badge.save(out("docs", "img", "tedev.png"))   # mit dunklem Grund: lesbar in hellem und dunklem GitHub-Design
+    badge.save(out("docs", "img", "tedev.png"))   # dark background: readable in light and dark GitHub themes
     print("ok")
 
 

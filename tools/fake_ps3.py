@@ -1,4 +1,9 @@
-"""Simuliert die PS3-App (gleiches Protokoll) zum Testen des Servers am PC."""
+"""Simulates the PS3 app (same protocol) to test the server on the PC.
+
+    python tools/fake_ps3.py [server-ip] [seconds]
+
+Start the server with --no-bigpicture, otherwise it opens Steam Big Picture.
+"""
 import socket, struct, time, sys, simplejpeg
 srv = sys.argv[1] if len(sys.argv) > 1 else None
 dur = float(sys.argv[2]) if len(sys.argv) > 2 else 5
@@ -33,7 +38,7 @@ frames = {}; done = 0; audio = 0; bad = 0; t0 = time.time(); seq = 0; lastin = 0
 while time.time() - t0 < dur:
     if time.time() - lastin > 0.05:
         seq += 1
-        btn = (1 << 4) if int(time.time() * 2) % 2 else 0  # Kreuz blinkt
+        btn = (1 << 4) if int(time.time() * 2) % 2 else 0  # cross button blinks
         s.sendto(H(4) + struct.pack(">IIBBBBBBH", seq, btn, 128, 128, 128, 128, 0, 0, 0), dst); lastin = time.time()
     while vq:
         st, jpg = vq.pop(0)
@@ -64,4 +69,4 @@ while time.time() - t0 < dur:
     elif d[2] == 6: audio += 1
 s.sendto(H(7), dst)
 el = time.time() - t0
-print(f"Bilder {done/el:.1f} fps ({shape}), kaputt {bad}, unvollstaendig {len(frames)}, Ton {audio/el:.0f} Bloecke/s (soll 187.5)")
+print(f"frames {done/el:.1f} fps ({shape}), broken {bad}, incomplete {len(frames)}, audio {audio/el:.0f} blocks/s (expected 187.5)")

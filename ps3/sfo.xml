@@ -13,7 +13,7 @@
 		HG
 	</value>
 	<value name="LICENSE" type="string">
-		PS3Stream - PC-Streaming fuer die PS3. Homebrew, nicht mit Sony verbunden.
+		PS3Stream - PC streaming for the PS3. Homebrew, not affiliated with Sony.
 	</value>
 	<value name="PARENTAL_LEVEL" type="integer">
 		0

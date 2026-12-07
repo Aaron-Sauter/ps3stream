@@ -1,12 +1,12 @@
-/* Zeichenfunktionen fuer die Oberflaeche der PS3-App, siehe ui.h */
+/* Drawing functions for the PS3 app UI, see ui.h */
 #include <math.h>
 #include <string.h>
 #include "ui.h"
 #include "font_aa.h"
 #include "te_logo.h"
 
-/* Farbmischung ohne Division: Divisionen sind auf der PPU sehr langsam, und das hier laeuft
- * fuer jedes Overlay-Pixel in jedem Bild. Rot+Blau und Gruen werden je in einem Schritt gemischt. */
+/* Color blending without division: divisions are very slow on the PPU, and this runs for
+ * every overlay pixel in every frame. Red+blue and green are each blended in one step. */
 static inline u32 mix(u32 d, u32 c, int a)
 {
 	if (a >= 255) return c;
@@ -62,7 +62,7 @@ void ui_hgrad(surf *s, int x, int y, int w, int h, u32 c0, u32 c1, int a)
 	}
 }
 
-/* Deckung eines Pixels in einem abgerundeten Rechteck (0..1) */
+/* coverage of a pixel in a rounded rectangle (0..1) */
 static float rr_cov(float px, float py, int x, int y, int w, int h, float r)
 {
 	float cx = px < x + r ? x + r : (px > x + w - r ? x + w - r : px);
@@ -77,7 +77,7 @@ void ui_rrect(surf *s, int x, int y, int w, int h, int r, u32 c, int a)
 {
 	if (r * 2 > h) r = h / 2;
 	if (r * 2 > w) r = w / 2;
-	/* Mittelteil ohne Ecken schnell */
+	/* middle part without corners, fast */
 	ui_blend(s, x, y + r, w, h - 2 * r, c, a);
 	for (int j = 0; j < r; j++) {
 		for (int pass = 0; pass < 2; pass++) {
@@ -98,12 +98,12 @@ void ui_rrect_line(surf *s, int x, int y, int w, int h, int r, int t, u32 c, int
 {
 	if (r * 2 > h) r = h / 2;
 	if (r * 2 > w) r = w / 2;
-	/* gerade Kanten */
+	/* straight edges */
 	ui_blend(s, x + r, y, w - 2 * r, t, c, a);
 	ui_blend(s, x + r, y + h - t, w - 2 * r, t, c, a);
 	ui_blend(s, x, y + r, t, h - 2 * r, c, a);
 	ui_blend(s, x + w - t, y + r, t, h - 2 * r, c, a);
-	/* vier Ecken (je r x r) mit Kantenglaettung */
+	/* four corners (r x r each) with anti-aliasing */
 	for (int q = 0; q < 4; q++) {
 		int cx0 = (q & 1) ? x + w - r : x, cy0 = (q & 2) ? y + h - r : y;
 		for (int yy = cy0; yy < cy0 + r; yy++)
@@ -202,7 +202,7 @@ void ui_text_r(surf *s, int font, int rx, int y, u32 c, int a, const char *t)
 
 int ui_font_ascent(int font) { return aa_fonts[font].ascent; }
 
-/* ------------------------------------------------------------------ Logo und Bausteine */
+/* ------------------------------------------------------------------ Logo and widgets */
 
 void ui_logo(surf *s, int x, int y, int size, int a)
 {
@@ -229,7 +229,7 @@ void ui_spinner(surf *s, int cx, int cy, int r, int dot, float phase, u32 c)
 	for (int i = 0; i < 12; i++) {
 		float ang = (float)i / 12.0f * 6.2831853f;
 		float age = phase - (float)i / 12.0f;
-		age -= floorf(age);                     /* 0 = gerade aktiv, 1 = alt */
+		age -= floorf(age);                     /* 0 = just active, 1 = old */
 		int al = 40 + (int)(215 * (1.0f - age) * (1.0f - age));
 		ui_circle(s, cx + (int)(sinf(ang) * r), cy - (int)(cosf(ang) * r), dot, c, al);
 	}

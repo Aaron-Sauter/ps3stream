@@ -4,10 +4,10 @@ __pycache__/
 server/.venv/
 .venv/
 
-# Persoenliche Einstellungen der Oberflaeche
+# personal settings of the PC window
 server/gui_settings.json
 
-# PS3-Build (fertige Pakete gibt es unter Releases)
+# PS3 build (finished packages are on the Releases page)
 ps3/build/
 ps3/dist/
 ps3/*.elf
@@ -15,7 +15,7 @@ ps3/*.self
 ps3/*.pkg
 ps3/*.map
 
-# Lokale Ablagen
+# local files
 release/
 _downloads/
 *.log

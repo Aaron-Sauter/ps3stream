@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PS3Stream – PC-Spiele auf der PlayStation 3 streamen</title>
-<meta name="description" content="PS3Stream streamt deinen Windows-PC (Steam Big Picture) in bis zu 1080p60 auf eine gejailbreakte PS3. Der DualShock 3 wird zum Xbox-Controller. Open Source.">
+<title>PS3Stream – stream PC games to the PlayStation 3</title>
+<meta name="description" content="PS3Stream streams your Windows PC (Steam Big Picture) to a jailbroken PS3 at up to 1080p60. The DualShock 3 becomes an Xbox controller. Open source.">
 <meta property="og:title" content="PS3Stream">
-<meta property="og:description" content="Wie Steam Link, nur für die PS3: 1080p60, ~24 ms, SPU-Dekodierung. Open Source.">
+<meta property="og:description" content="Like Steam Link, but for the PS3: 1080p60, ~24 ms, SPU decoding. Open source.">
 <meta property="og:image" content="img/icon.png">
 <link rel="icon" href="img/icon.png">
 <style>
@@ -144,170 +144,170 @@ footer .te small{color:var(--dim)}
 <nav><div class="wrap">
   <a class="brand" href="#"><img src="img/icon.png" alt="">PS3Stream</a>
   <div class="links">
-    <a href="#funktion">Funktion</a>
-    <a href="#cell">Cell-Prozessor</a>
-    <a href="#leistung">Leistung</a>
+    <a href="#how">How it works</a>
+    <a href="#cell">Cell processor</a>
+    <a href="#performance">Performance</a>
     <a href="#installation">Installation</a>
-    <a href="#steuerung">Steuerung</a>
+    <a href="#controls">Controls</a>
     <a class="gh" href="https://github.com/Aaron-Sauter/ps3stream">GitHub →</a>
   </div>
 </div></nav>
 
 <header class="hero"><div class="wrap">
   <div>
-    <span class="eyebrow">Open-Source-Homebrew für PS3 + Windows · ein <span class="te">TEdev</span>-Projekt</span>
-    <h1>Deine PC-Spiele.<br><span class="grad">Auf der PlayStation 3.</span></h1>
-    <p class="lead">PS3Stream streamt deinen Windows-PC, zum Beispiel Steam Big Picture, auf eine gejailbreakte PS3, ähnlich wie Steam Link. Der DualShock 3 steuert den PC als Xbox-Controller.</p>
+    <span class="eyebrow">Open-source homebrew for PS3 + Windows · a <span class="te">TEdev</span> project</span>
+    <h1>Your PC games.<br><span class="grad">On the PlayStation 3.</span></h1>
+    <p class="lead">PS3Stream streams your Windows PC, for example Steam Big Picture, to a jailbroken PS3, much like Steam Link. The DualShock 3 controls the PC as an Xbox controller.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/Aaron-Sauter/ps3stream/releases/latest">⬇ Download</a>
-      <a class="btn" href="https://github.com/Aaron-Sauter/ps3stream">Quellcode auf GitHub</a>
+      <a class="btn" href="https://github.com/Aaron-Sauter/ps3stream">Source code on GitHub</a>
     </div>
     <div class="stats">
-      <div class="stat"><b>1080p60</b><span>Full HD, 60 Bilder/s</span></div>
-      <div class="stat"><b>~24 ms</b><span>PC → Anzeige → zurück</span></div>
-      <div class="stat"><b>11,7 ms</b><span>Dekodieren auf den SPUs</span></div>
+      <div class="stat"><b>1080p60</b><span>Full HD, 60 frames/s</span></div>
+      <div class="stat"><b>~24 ms</b><span>PC → display → back</span></div>
+      <div class="stat"><b>11.7 ms</b><span>decoding on the SPUs</span></div>
     </div>
   </div>
   <div>
-    <div class="tv"><img src="img/ps3-menu.png" alt="Einstellungsmenü der PS3-App"></div>
-    <p class="caption">Einstellungsmenü der PS3-App (gerendert mit dem Zeichen-Code der App)</p>
+    <div class="tv"><img src="img/ps3-menu.png" alt="Settings menu of the PS3 app"></div>
+    <p class="caption">Settings menu of the PS3 app (rendered with the app's drawing code)</p>
   </div>
 </div></header>
 
 <section id="features"><div class="wrap">
-  <h2>Was PS3Stream kann</h2>
-  <p class="sub">Ein eigenes, offenes Streaming-Protokoll, gebaut für die Eigenheiten der PS3 und auf möglichst wenig Verzögerung ausgelegt.</p>
+  <h2>What PS3Stream does</h2>
+  <p class="sub">Its own open streaming protocol, built around the quirks of the PS3 and designed for the lowest possible latency.</p>
   <div class="grid g3">
-    <div class="card"><div class="ico">▣</div><h3>Bis 1080p mit 60 fps</h3><p>Ausgabe in der XMB-Auflösung deines Fernsehers. Ein 720p-Stream wird vom Grafikchip sauber hochskaliert.</p></div>
-    <div class="card"><div class="ico">⚡</div><h3>Wenig Verzögerung</h3><p>Flusskontrolle statt Puffer: Die PS3 zeigt immer das neueste Bild. Gemessen ca. 8 ms (720p) bis 24 ms (1080p).</p></div>
-    <div class="card"><div class="ico">🎮</div><h3>DualShock 3 als Xbox-Pad</h3><p>Steam erkennt einen echten Xbox-360-Controller. Die Trigger sind druckempfindlich, abgefragt wird alle 4 ms.</p></div>
-    <div class="card"><div class="ico">♪</div><h3>Ton inklusive</h3><p>WASAPI-Loopback der Windows-Ausgabe, 48 kHz Stereo, ca. 10 ms Puffer. Funktioniert auch mit 7.1-Headsets.</p></div>
-    <div class="card"><div class="ico">⚙</div><h3>Menü auf der PS3</h3><p>Mit <kbd>SELECT</kbd> + <kbd>R3</kbd>: 720p/1080p, 30/60 fps, Qualität, Ton und Statistik. Änderungen gelten sofort.</p></div>
-    <div class="card"><div class="ico">🖥</div><h3>Oberfläche am PC</h3><p>Monitor auswählen, Live-Status mit fps und Verzögerung. Steam Big Picture öffnet sich automatisch.</p></div>
+    <div class="card"><div class="ico">▣</div><h3>Up to 1080p at 60 fps</h3><p>Output at your TV's XMB resolution. A 720p stream is upscaled cleanly by the graphics chip.</p></div>
+    <div class="card"><div class="ico">⚡</div><h3>Low latency</h3><p>Flow control instead of buffering: the PS3 always shows the newest frame. Measured at about 8 ms (720p) to 24 ms (1080p).</p></div>
+    <div class="card"><div class="ico">🎮</div><h3>DualShock 3 as an Xbox pad</h3><p>Steam sees a real Xbox 360 controller. The triggers are pressure-sensitive, input is polled every 4 ms.</p></div>
+    <div class="card"><div class="ico">♪</div><h3>Audio included</h3><p>WASAPI loopback of the Windows output, 48 kHz stereo, about 10 ms buffer. Works with 7.1 headsets too.</p></div>
+    <div class="card"><div class="ico">⚙</div><h3>Menu on the PS3</h3><p>With <kbd>SELECT</kbd> + <kbd>R3</kbd>: 720p/1080p, 30/60 fps, quality, audio and statistics. Changes apply immediately.</p></div>
+    <div class="card"><div class="ico">🖥</div><h3>Window on the PC</h3><p>Pick the monitor, live status with fps, latency and automatic quality. Steam Big Picture opens automatically.</p></div>
   </div>
 </div></section>
 
-<section id="funktion" class="alt"><div class="wrap">
-  <h2>So kommt das Bild auf den Fernseher</h2>
-  <p class="sub">Jedes Bild durchläuft diese Schritte 60-mal pro Sekunde. Die Zeiten gelten für 1080p und sind auf echter Hardware gemessen.</p>
+<section id="how" class="alt"><div class="wrap">
+  <h2>How the picture gets to your TV</h2>
+  <p class="sub">Every frame goes through these steps 60 times per second. The times apply to 1080p and were measured on real hardware.</p>
   <div class="pipe">
     <div class="side">
       <h3>PC (Windows)</h3>
-      <div class="step"><div class="n">1</div><div><b>Aufnehmen</b><span>Das fertige Bild kommt direkt von der Grafikkarte (DXGI).</span></div><div class="t">&lt;1 ms</div></div>
-      <div class="step"><div class="n">2</div><div><b>Skalieren</b><span>auf 1920×1080 bzw. 1280×720, Seitenverhältnis bleibt</span></div><div class="t">~1 ms</div></div>
-      <div class="step"><div class="n">3</div><div><b>4 JPEG-Streifen</b><span>libjpeg-turbo, jeder Streifen ein eigenes Bild</span></div><div class="t">~4 ms</div></div>
+      <div class="step"><div class="n">1</div><div><b>Capture</b><span>the finished frame comes straight from the graphics card (DXGI)</span></div><div class="t">&lt;1 ms</div></div>
+      <div class="step"><div class="n">2</div><div><b>Scale</b><span>to 1920×1080 or 1280×720, keeping the aspect ratio</span></div><div class="t">~1 ms</div></div>
+      <div class="step"><div class="n">3</div><div><b>4 JPEG strips</b><span>libjpeg-turbo, each strip its own image</span></div><div class="t">~4 ms</div></div>
     </div>
     <div class="mid">
-      <div class="wire"><b>Bild →</b>TCP · ~140 Mbit/s</div>
-      <div class="wire"><b>Ton →</b>UDP · 5,3 ms</div>
-      <div class="wire"><b>← Controller</b>UDP · 4 ms</div>
-      <div class="wire"><b>← Bestätigung</b>Flusskontrolle</div>
+      <div class="wire"><b>video →</b>TCP · ~140 Mbit/s</div>
+      <div class="wire"><b>audio →</b>UDP · 5.3 ms</div>
+      <div class="wire"><b>← controller</b>UDP · 4 ms</div>
+      <div class="wire"><b>← acknowledgement</b>flow control</div>
     </div>
     <div class="side">
       <h3>PlayStation 3</h3>
-      <div class="step"><div class="n">4</div><div><b>Empfangen</b><span>eigener Thread, immer nur das neueste Bild</span></div><div class="t">~1 ms</div></div>
-      <div class="step"><div class="n">5</div><div><b>Dekodieren</b><span>4 Streifen gleichzeitig auf den SPUs</span></div><div class="t">11,7 ms</div></div>
-      <div class="step"><div class="n">6</div><div><b>Anzeigen</b><span>Der RSX skaliert per DMA, Bildwechsel mit VSync</span></div><div class="t">→ TV</div></div>
+      <div class="step"><div class="n">4</div><div><b>Receive</b><span>its own thread, always only the newest frame</span></div><div class="t">~1 ms</div></div>
+      <div class="step"><div class="n">5</div><div><b>Decode</b><span>4 strips at the same time on the SPUs</span></div><div class="t">11.7 ms</div></div>
+      <div class="step"><div class="n">6</div><div><b>Display</b><span>the RSX scales via DMA, flip with VSync</span></div><div class="t">→ TV</div></div>
     </div>
   </div>
-  <p class="note">Mehr Details, alle Messwerte und die Netzwerk-Eigenheiten der PS3: <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/docs/ARCHITEKTUR.md">docs/ARCHITEKTUR.md</a> · Paketformat: <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/docs/PROTOKOLL.md">docs/PROTOKOLL.md</a></p>
+  <p class="note">More details, all measurements and the PS3's network quirks: <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a> · packet format: <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/docs/PROTOCOL.md">docs/PROTOCOL.md</a></p>
 </div></section>
 
 <section id="cell"><div class="wrap">
-  <h2>Was die Prozessoren der PS3 machen</h2>
-  <p class="sub">Die PS3 hat den Cell-Prozessor mit einem Hauptkern (PPU) und mehreren Spezialkernen (SPUs) sowie den Grafikchip RSX. PS3Stream verteilt die Arbeit so, dass jeder Teil das macht, was er am besten kann.</p>
+  <h2>What the PS3's processors do</h2>
+  <p class="sub">The PS3 has the Cell processor with one main core (PPU) and several special-purpose cores (SPUs), plus the RSX graphics chip. PS3Stream splits the work so that each part does what it is best at.</p>
   <div class="cell">
     <div class="grid">
-      <div class="chip"><span class="tag">PPU · 3,2 GHz · 2 Hardware-Threads</span><h3>Der Dirigent</h3><p style="color:var(--dim);margin:0">Netzwerk, Controller, Ton, Menü und die Verteilung der Streifen an die Decoder. Die Netzwerk-Threads haben die höchste Priorität, damit der Empfang nie stockt.</p></div>
-      <div class="chip"><span class="tag">RSX · Grafikchip · 256 MB</span><h3>Der Bildschirm</h3><p style="color:var(--dim);margin:0">Holt das fertige Bild per DMA aus dem Hauptspeicher, skaliert es bilinear auf die Fernseher-Auflösung und wechselt synchron zum Fernseher.</p></div>
+      <div class="chip"><span class="tag">PPU · 3.2 GHz · 2 hardware threads</span><h3>The conductor</h3><p style="color:var(--dim);margin:0">Network, controller, audio, menu and handing the strips to the decoders. The network threads have the highest priority so receiving never stalls.</p></div>
+      <div class="chip"><span class="tag">RSX · graphics chip · 256 MB</span><h3>The screen</h3><p style="color:var(--dim);margin:0">Fetches the finished frame from main memory via DMA, scales it bilinearly to the TV resolution and flips in sync with the TV.</p></div>
     </div>
     <div class="chip">
-      <span class="tag">SPUs · 6 nutzbare Rechenkerne · je 256 KB Local Store</span>
-      <h3>Die Schwerarbeiter: JPEG-Dekodierung</h3>
-      <p style="color:var(--dim);margin:0">Jedes Bild kommt in 4 Streifen. Vier Decoder arbeiten gleichzeitig und lassen die eigentliche Rechenarbeit auf den SPUs laufen. So passt ein 1080p-Bild bequem in die 16,7 ms, die bei 60 fps pro Bild zur Verfügung stehen.</p>
+      <span class="tag">SPUs · 6 usable cores · 256 KB local store each</span>
+      <h3>The heavy lifters: JPEG decoding</h3>
+      <p style="color:var(--dim);margin:0">Every frame arrives in 4 strips. Four decoders work at the same time and run the actual computation on the SPUs. That way a 1080p frame fits comfortably into the 16.7 ms available per frame at 60 fps.</p>
       <div class="spus">
-        <div class="spu on">SPU<small>Streifen 1</small></div><div class="spu on">SPU<small>Streifen 2</small></div><div class="spu on">SPU<small>Streifen 3</small></div>
-        <div class="spu on">SPU<small>Streifen 4</small></div><div class="spu">SPU<small>frei</small></div><div class="spu">SPU<small>frei</small></div>
+        <div class="spu on">SPU<small>strip 1</small></div><div class="spu on">SPU<small>strip 2</small></div><div class="spu on">SPU<small>strip 3</small></div>
+        <div class="spu on">SPU<small>strip 4</small></div><div class="spu">SPU<small>free</small></div><div class="spu">SPU<small>free</small></div>
       </div>
-      <p style="color:var(--dim);margin:0;font-size:.9rem">Zum Vergleich: Nur mit der PPU dauert dasselbe 1080p-Bild <b style="color:var(--fg)">43 ms</b>, das reicht für höchstens ca. 23 fps. Mit den SPUs sind es <b style="color:var(--fg)">11,7 ms</b>.</p>
-      <p style="color:var(--dim);margin:8px 0 0;font-size:.8rem">Schematisch: Wie libjpgdec die Arbeit genau auf die SPUs verteilt, entscheidet die Bibliothek selbst.</p>
+      <p style="color:var(--dim);margin:0;font-size:.9rem">For comparison: with the PPU alone, the same 1080p frame takes <b style="color:var(--fg)">43 ms</b>, enough for at most about 23 fps. With the SPUs it takes <b style="color:var(--fg)">11.7 ms</b>.</p>
+      <p style="color:var(--dim);margin:8px 0 0;font-size:.8rem">Schematic: exactly how libjpgdec spreads the work across the SPUs is up to the library.</p>
     </div>
   </div>
 </div></section>
 
-<section id="leistung" class="alt"><div class="wrap">
-  <h2>Messwerte</h2>
-  <p class="sub">Gemessen mit dem eingebauten Benchmark (<code>--bench</code>) auf einer PS3 mit CFW per LAN-Kabel, PC mit RTX 3060.</p>
+<section id="performance" class="alt"><div class="wrap">
+  <h2>Measurements</h2>
+  <p class="sub">Measured with the built-in benchmark (<code>--bench</code>) on a PS3 with CFW over a LAN cable, PC with an RTX 3060.</p>
   <div class="tablewrap">
   <table class="bench">
-    <tr><th>Stream</th><th>Dekoder</th><th>Dekodieren pro Bild</th><th></th><th>fps</th><th>PC → Anzeige → Bestätigung</th></tr>
-    <tr><td>1280×720</td><td>PPU, 3 Streifen</td><td>12–20 ms</td><td><div class="bar slow"><i style="width:47%"></i></div></td><td>52–60</td><td>39–46 ms</td></tr>
-    <tr class="best"><td>1280×720</td><td><b>SPU, 4 Streifen</b></td><td><b>5,1 ms</b></td><td><div class="bar"><i style="width:12%"></i></div></td><td>30¹</td><td><b>~8 ms</b></td></tr>
-    <tr><td>1920×1080</td><td>PPU, 4 Streifen</td><td>43 ms</td><td><div class="bar slow"><i style="width:100%"></i></div></td><td>23</td><td>81 ms</td></tr>
-    <tr class="best"><td>1920×1080</td><td><b>SPU, 4 Streifen</b></td><td><b>11,7 ms</b></td><td><div class="bar"><i style="width:27%"></i></div></td><td><b>60</b></td><td><b>~24 ms</b></td></tr>
+    <tr><th>Stream</th><th>Decoder</th><th>Decode per frame</th><th></th><th>fps</th><th>PC → display → acknowledgement</th></tr>
+    <tr><td>1280×720</td><td>PPU, 3 strips</td><td>12–20 ms</td><td><div class="bar slow"><i style="width:47%"></i></div></td><td>52–60</td><td>39–46 ms</td></tr>
+    <tr class="best"><td>1280×720</td><td><b>SPU, 4 strips</b></td><td><b>5.1 ms</b></td><td><div class="bar"><i style="width:12%"></i></div></td><td>30¹</td><td><b>~8 ms</b></td></tr>
+    <tr><td>1920×1080</td><td>PPU, 4 strips</td><td>43 ms</td><td><div class="bar slow"><i style="width:100%"></i></div></td><td>23</td><td>81 ms</td></tr>
+    <tr class="best"><td>1920×1080</td><td><b>SPU, 4 strips</b></td><td><b>11.7 ms</b></td><td><div class="bar"><i style="width:27%"></i></div></td><td><b>60</b></td><td><b>~24 ms</b></td></tr>
   </table>
   </div>
-  <p class="note">Bei 60 fps bleiben pro Bild 16,7 ms. ¹ Diese Messung lief mit der Einstellung 30 fps. Da 1080p mit SPUs 60 fps schafft, gilt das für 720p erst recht. Die Datenrate liegt bei 1080p60 bei ca. 140 Mbit/s, deshalb braucht die PS3 ein LAN-Kabel.</p>
+  <p class="note">At 60 fps there are 16.7 ms per frame. ¹ This measurement ran with the 30 fps setting; since the SPUs handle 1080p at 60 fps, 720p is well within reach. The data rate at 1080p60 is about 140 Mbit/s, which is why the PS3 needs a LAN cable. If frames get too large (e.g. a detailed desktop), the server lowers the JPEG quality automatically to keep the frame rate.</p>
 </div></section>
 
-<section id="bilder"><div class="wrap">
-  <h2>So sieht es aus</h2>
-  <p class="sub">Am PC wählst du den Monitor und siehst den Live-Status, auf der PS3 gibt es ein Menü über dem Stream.</p>
+<section id="screens"><div class="wrap">
+  <h2>What it looks like</h2>
+  <p class="sub">On the PC you pick the monitor and see the live status; on the PS3 there is a menu on top of the stream.</p>
   <div class="shots">
-    <figure><img src="img/pc-gui.png" alt="PC-Oberfläche von PS3Stream"><figcaption>PC-Oberfläche: Monitorauswahl (alle Monitore und Grafikkarten), Optionen und Live-Status</figcaption></figure>
+    <figure><img src="img/pc-gui.png" alt="PS3Stream window on the PC"><figcaption>PC window: monitor selection (all monitors and GPUs), options and live status</figcaption></figure>
     <div class="grid">
-      <figure><img src="img/ps3-status.png" alt="Startbildschirm der PS3-App"><figcaption>PS3-App beim Start: Sie sucht den PC automatisch im Netzwerk.</figcaption></figure>
-      <figure><img src="img/ps3-overlay.png" alt="Einblendungen über dem Stream"><figcaption>Über dem Stream: „Verbunden mit …“ und die Statistik-Leiste (<kbd>SELECT</kbd> + <kbd>L3</kbd>)</figcaption></figure>
-      <figure><img src="img/ps3-menu720.png" alt="Einstellungsmenü der PS3-App"><figcaption>Einstellungsmenü mit <kbd>SELECT</kbd> + <kbd>R3</kbd>, direkt über dem Stream</figcaption></figure>
+      <figure><img src="img/ps3-status.png" alt="Start screen of the PS3 app"><figcaption>PS3 app at startup: it finds the PC on the network automatically.</figcaption></figure>
+      <figure><img src="img/ps3-overlay.png" alt="Overlays on top of the stream"><figcaption>On top of the stream: "Connected to …" and the statistics bar (<kbd>SELECT</kbd> + <kbd>L3</kbd>)</figcaption></figure>
+      <figure><img src="img/ps3-menu720.png" alt="Settings menu of the PS3 app"><figcaption>Settings menu with <kbd>SELECT</kbd> + <kbd>R3</kbd>, right on top of the stream</figcaption></figure>
     </div>
   </div>
 </div></section>
 
 <section id="installation" class="alt"><div class="wrap">
   <h2>Installation</h2>
-  <p class="sub">Du brauchst eine PS3 mit CFW oder HEN, einen Windows-PC und ein LAN-Kabel zur PS3.</p>
+  <p class="sub">You need a PS3 with CFW or HEN, a Windows PC and a LAN cable to the PS3.</p>
   <div class="steps">
-    <div class="istep"><h3>Python und ViGEmBus installieren</h3><p><a href="https://www.python.org/downloads/">Python 3.10+</a> (mit „Add to PATH“) und den Controller-Treiber <a href="https://github.com/nefarius/ViGEmBus/releases">ViGEmBus</a>.</p></div>
-    <div class="istep"><h3>PS3Stream herunterladen und einrichten</h3><p>Repository als ZIP laden oder klonen, dann <code>server\setup.bat</code> ausführen.</p>
+    <div class="istep"><h3>Install Python and ViGEmBus</h3><p><a href="https://www.python.org/downloads/">Python 3.10+</a> (with "Add to PATH") and the controller driver <a href="https://github.com/nefarius/ViGEmBus/releases">ViGEmBus</a>.</p></div>
+    <div class="istep"><h3>Download and set up PS3Stream</h3><p>Download the repository as a ZIP or clone it, then run <code>server\setup.bat</code>.</p>
       <pre>git clone https://github.com/Aaron-Sauter/ps3stream.git
 cd ps3stream\server
 setup.bat</pre></div>
-    <div class="istep"><h3>Server starten</h3><p><code>server\start_server.bat</code> öffnet die Oberfläche. Beim ersten Start die Windows-Firewall im <b>privaten</b> Netzwerk erlauben.</p></div>
-    <div class="istep"><h3>App auf der PS3 installieren</h3><p><code>PS3Stream.pkg</code> aus den <a href="https://github.com/Aaron-Sauter/ps3stream/releases/latest">Releases</a> per USB oder FTP auf die PS3 kopieren und mit dem Package Manager installieren.</p></div>
-    <div class="istep"><h3>Losspielen</h3><p>Auf der PS3 <b>Spiel → PS3Stream</b> starten. Die App findet den PC, und Steam Big Picture öffnet sich.</p></div>
+    <div class="istep"><h3>Start the server</h3><p><code>server\start_server.bat</code> opens the window. On the first start, allow the Windows firewall on <b>private</b> networks.</p></div>
+    <div class="istep"><h3>Install the app on the PS3</h3><p>Copy <code>PS3Stream.pkg</code> from the <a href="https://github.com/Aaron-Sauter/ps3stream/releases/latest">releases</a> to the PS3 via USB or FTP and install it with the Package Manager.</p></div>
+    <div class="istep"><h3>Play</h3><p>Start <b>Game → PS3Stream</b> on the PS3. The app finds the PC and Steam Big Picture opens.</p></div>
   </div>
-  <p class="note">Die PS3-App selbst bauen (Linux/WSL): <code>./ps3/scripts/setup-toolchain.sh</code> und <code>./ps3/scripts/build.sh</code>. Siehe <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/docs/BAUEN.md">docs/BAUEN.md</a>.</p>
+  <p class="note">Build the PS3 app yourself (Linux/WSL): <code>./ps3/scripts/setup-toolchain.sh</code> and <code>./ps3/scripts/build.sh</code>. See <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/docs/BUILDING.md">docs/BUILDING.md</a>.</p>
 </div></section>
 
-<section id="steuerung"><div class="wrap">
+<section id="controls"><div class="wrap">
   <div class="grid g2">
     <div>
-      <h2>Steuerung</h2>
-      <p class="sub" style="margin-bottom:20px">Alle Tasten gehen als Xbox-Controller an den PC. Einige Kombinationen mit <kbd>SELECT</kbd> sind für die App reserviert.</p>
+      <h2>Controls</h2>
+      <p class="sub" style="margin-bottom:20px">All buttons go to the PC as an Xbox controller. A few combinations with <kbd>SELECT</kbd> are reserved for the app.</p>
       <table class="keys">
         <tr><td><kbd>✕</kbd> <kbd>○</kbd> <kbd>□</kbd> <kbd>△</kbd></td><td>A, B, X, Y</td></tr>
-        <tr><td><kbd>L2</kbd> <kbd>R2</kbd></td><td>analoge Trigger (druckempfindlich)</td></tr>
-        <tr><td><kbd>SELECT</kbd> + <kbd>△</kbd></td><td>Steam-Taste (Guide / Overlay)</td></tr>
-        <tr><td><kbd>SELECT</kbd> + <kbd>R3</kbd></td><td>Einstellungsmenü</td></tr>
-        <tr><td><kbd>SELECT</kbd> + <kbd>L3</kbd></td><td>Statistik ein/aus</td></tr>
-        <tr><td><kbd>SELECT</kbd> + <kbd>START</kbd> + <kbd>L1</kbd> + <kbd>R1</kbd></td><td>App beenden (kurz halten)</td></tr>
+        <tr><td><kbd>L2</kbd> <kbd>R2</kbd></td><td>analog triggers (pressure-sensitive)</td></tr>
+        <tr><td><kbd>SELECT</kbd> + <kbd>△</kbd></td><td>Steam button (Guide / overlay)</td></tr>
+        <tr><td><kbd>SELECT</kbd> + <kbd>R3</kbd></td><td>settings menu</td></tr>
+        <tr><td><kbd>SELECT</kbd> + <kbd>L3</kbd></td><td>statistics on/off</td></tr>
+        <tr><td><kbd>SELECT</kbd> + <kbd>START</kbd> + <kbd>L1</kbd> + <kbd>R1</kbd></td><td>quit the app (hold briefly)</td></tr>
       </table>
     </div>
     <div>
-      <h2>Häufige Fragen</h2>
-      <details><summary>Ist das Steam Link für die PS3?</summary><p>Nein. Steam Link ist Closed Source und läuft nicht auf PowerPC. PS3Stream ist ein eigenes, offenes Programm mit eigenem Protokoll. Es funktioniert genauso: PC streamt, Konsole zeigt an, Controller geht zurück.</p></details>
-      <details><summary>Geht das auch über WLAN?</summary><p>Kaum. Das WLAN der PS3 (802.11g) schafft die nötigen 35–140 Mbit/s nicht. Mit LAN-Kabel läuft es flüssig.</p></details>
-      <details><summary>Warum JPEG und nicht H.264?</summary><p>Die PS3 kann JPEG mit ihren SPUs sehr schnell dekodieren, H.264 dagegen ist mit den freien Homebrew-Werkzeugen nicht in Echtzeit machbar. Dazu steht jedes JPEG-Bild für sich. Ein Fehler wirkt sich also nur auf ein Bild aus.</p></details>
-      <details><summary>Brauche ich CFW?</summary><p>Die App ist eine normale Homebrew-.pkg. Sie läuft überall, wo man Homebrew installieren kann (CFW oder HEN). Getestet ist sie mit CFW und webMAN MOD.</p></details>
-      <details><summary>Welche Spiele funktionieren?</summary><p>Alles, was am PC auf dem Bildschirm läuft und einen Xbox-Controller unterstützt, insbesondere Steam Big Picture mit allen Spielen.</p></details>
+      <h2>FAQ</h2>
+      <details><summary>Is this Steam Link for the PS3?</summary><p>No. Steam Link is closed source and does not run on PowerPC. PS3Stream is its own open program with its own protocol. It works the same way: the PC streams, the console displays, the controller input goes back.</p></details>
+      <details><summary>Does it work over Wi-Fi?</summary><p>Hardly. The PS3's Wi-Fi (802.11g) cannot carry the required 35–140 Mbit/s. With a LAN cable it runs smoothly.</p></details>
+      <details><summary>Why JPEG and not H.264?</summary><p>The PS3 can decode JPEG very quickly with its SPUs, whereas H.264 is not feasible in real time with the free homebrew tools. On top of that, every JPEG frame stands on its own, so an error only affects a single frame.</p></details>
+      <details><summary>Do I need CFW?</summary><p>The app is a regular homebrew .pkg. It runs wherever you can install homebrew (CFW or HEN). It has been tested with CFW and webMAN MOD.</p></details>
+      <details><summary>Which games work?</summary><p>Everything that runs on the PC screen and supports an Xbox controller, especially Steam Big Picture with all its games.</p></details>
     </div>
   </div>
 </div></section>
 
 <footer><div class="wrap">
-  <div class="te"><img src="img/te-mark.png" alt="" width="34" height="34"><span><b>TE</b><i>dev</i><br><small>Ein TEdev-Projekt</small></span></div>
-  <div>PS3Stream · <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/LICENSE">MIT-Lizenz</a> · <a href="https://github.com/Aaron-Sauter/ps3stream">Quellcode</a> · <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/THIRD_PARTY_NOTICES.md">Fremdkomponenten</a></div>
-  <div style="max-width:560px">Inoffizielles Hobbyprojekt, nicht verbunden mit Sony Interactive Entertainment oder Valve. „PlayStation“, „PS3“ und „DualShock“ sind Marken von Sony Interactive Entertainment, „Steam“ ist eine Marke der Valve Corporation.</div>
+  <div class="te"><img src="img/te-mark.png" alt="" width="34" height="34"><span><b>TE</b><i>dev</i><br><small>A TEdev project</small></span></div>
+  <div>PS3Stream · <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/LICENSE">MIT license</a> · <a href="https://github.com/Aaron-Sauter/ps3stream">Source code</a> · <a href="https://github.com/Aaron-Sauter/ps3stream/blob/main/THIRD_PARTY_NOTICES.md">Third-party components</a></div>
+  <div style="max-width:560px">Unofficial hobby project, not affiliated with Sony Interactive Entertainment or Valve. "PlayStation", "PS3" and "DualShock" are trademarks of Sony Interactive Entertainment, "Steam" is a trademark of Valve Corporation.</div>
 </div></footer>
 
 </body>

@@ -1,6 +1,6 @@
 #---------------------------------------------------------------------------------
-# PS3Stream - auf Basis der Makefile-Vorlage aus den PSL1GHT-Beispielen
-# (Copyright (c) 2011 PSL1GHT Development Team, MIT-Lizenz, siehe THIRD_PARTY_NOTICES.md)
+# PS3Stream - based on the Makefile template from the PSL1GHT samples
+# (Copyright (c) 2011 PSL1GHT Development Team, MIT license, see THIRD_PARTY_NOTICES.md)
 #---------------------------------------------------------------------------------
 # Clear the implicit built in rules
 #---------------------------------------------------------------------------------

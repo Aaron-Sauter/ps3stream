@@ -1,51 +1,51 @@
-# Fremdkomponenten und Lizenzen
+# Third-party components and licenses
 
-PS3Stream selbst steht unter der [MIT-Lizenz](LICENSE). Diese Datei listet alle Komponenten anderer Projekte, die PS3Stream enthält, von denen es abgeleitet ist oder die es zum Bauen und Ausführen braucht.
+PS3Stream itself is licensed under the [MIT license](LICENSE). This file lists all components from other projects that PS3Stream contains, is derived from, or needs for building and running.
 
-PS3Stream enthält **keinen** Code und keine Werkzeuge von Sony (kein offizielles PS3-SDK), **keine** Schlüssel und **keine** Custom Firmware. Die PS3-App wird ausschließlich mit dem freien Open-Source-SDK PSL1GHT gebaut.
+PS3Stream contains **no** code or tools from Sony (no official PS3 SDK), **no** keys and **no** custom firmware. The PS3 app is built exclusively with the free open-source SDK PSL1GHT.
 
-## Im Repository enthalten oder davon abgeleitet
+## Contained in or derived from in this repository
 
-| Datei | Herkunft | Lizenz |
+| File | Origin | License |
 |---|---|---|
-| `tools/pkgcrypt.py` | Python-Portierung von `tools/ps3py/crypt.c` aus [PSL1GHT](https://github.com/ps3dev/PSL1GHT) (enthält nur den Algorithmus, keine Schlüssel) | MIT (PSL1GHT), siehe unten |
-| `ps3/Makefile`, `ps3/sfo.xml` | auf Basis der Vorlagen aus den PSL1GHT-Beispielen | MIT (PSL1GHT), siehe unten |
-| `ps3/source/main.c` | eigener Code. Die Nutzung der PSL1GHT-APIs (RSX, jpgdec, audio, pad, net) orientiert sich an den PSL1GHT-Beispielen | MIT |
-| `ps3/source/font_aa.h`, `ps3/pkgfiles/USRDIR/bg.jpg`, `ps3/ICON0.PNG`, `ps3/pkgfiles/PIC1.PNG`, `docs/img/*` | Texte gerendert mit den Schriften [DejaVu Sans](https://dejavu-fonts.github.io/) | [DejaVu-Lizenz](https://dejavu-fonts.github.io/License.html) (frei, auf Bitstream-Vera-Lizenz basierend); die Schriftdateien selbst sind nicht enthalten |
-| TEdev-/TE-Logo (`ps3/source/te_logo.h`, `server/assets/te-mark.png`, `docs/img/te-mark.png`, `docs/img/tedev.png` und in den App-Grafiken) | Kennzeichen des Autors | **nicht** von der MIT-Lizenz umfasst; Nutzung nur als Teil dieses Projekts |
+| `tools/pkgcrypt.py` | Python port of `tools/ps3py/crypt.c` from [PSL1GHT](https://github.com/ps3dev/PSL1GHT) (contains only the algorithm, no keys) | MIT (PSL1GHT), see below |
+| `ps3/Makefile`, `ps3/sfo.xml` | based on the templates from the PSL1GHT samples | MIT (PSL1GHT), see below |
+| `ps3/source/main.c` | own code; the use of the PSL1GHT APIs (RSX, jpgdec, audio, pad, net) follows the PSL1GHT samples | MIT |
+| `ps3/source/font_aa.h`, `ps3/pkgfiles/USRDIR/bg.jpg`, `ps3/ICON0.PNG`, `ps3/pkgfiles/PIC1.PNG`, `docs/img/*` | text rendered with the [DejaVu Sans](https://dejavu-fonts.github.io/) fonts | [DejaVu license](https://dejavu-fonts.github.io/License.html) (free, based on the Bitstream Vera license); the font files themselves are not included |
+| TEdev / TE logo (`ps3/source/te_logo.h`, `server/assets/te-mark.png`, `docs/img/te-mark.png`, `docs/img/tedev.png` and in the app graphics) | the author's mark | **not** covered by the MIT license; use only as part of this project |
 
-## In der fertigen PS3-App (Release-Dateien `PS3Stream.pkg` / `EBOOT.BIN`)
+## In the finished PS3 app (release files `PS3Stream.pkg` / `EBOOT.BIN`)
 
-Die App ist statisch gegen Bibliotheken der Toolchain gelinkt:
+The app is statically linked against libraries of the toolchain:
 
-| Komponente | Lizenz |
+| Component | License |
 |---|---|
-| [PSL1GHT](https://github.com/ps3dev/PSL1GHT) (librt, liblv2, libsysutil, libgcm_sys, librsx, libio, libaudio, libnet, libnetctl, libjpgdec, libsysmodule) | MIT, siehe unten |
-| [newlib](https://sourceware.org/newlib/) (C-Standardbibliothek der Toolchain) | Sammlung freier BSD-artiger Lizenzen, siehe [COPYING.NEWLIB](https://sourceware.org/git/?p=newlib-cygwin.git;a=blob;f=COPYING.NEWLIB) |
-| libgcc (GCC-Laufzeit) | GPLv3 mit **GCC Runtime Library Exception** (erlaubt die Weitergabe gelinkter Programme unter beliebiger Lizenz) |
+| [PSL1GHT](https://github.com/ps3dev/PSL1GHT) (librt, liblv2, libsysutil, libgcm_sys, librsx, libio, libaudio, libnet, libnetctl, libjpgdec, libsysmodule) | MIT, see below |
+| [newlib](https://sourceware.org/newlib/) (C standard library of the toolchain) | collection of free BSD-style licenses, see [COPYING.NEWLIB](https://sourceware.org/git/?p=newlib-cygwin.git;a=blob;f=COPYING.NEWLIB) |
+| libgcc (GCC runtime) | GPLv3 with the **GCC Runtime Library Exception** (allows distributing linked programs under any license) |
 
-## Zum Bauen benötigt (nicht enthalten, wird von `ps3/scripts/setup-toolchain.sh` geladen)
+## Needed for building (not included, downloaded by `ps3/scripts/setup-toolchain.sh`)
 
-| Komponente | Zweck | Lizenz |
+| Component | Purpose | License |
 |---|---|---|
-| [bucanero/ps3toolchain](https://github.com/bucanero/ps3toolchain), Build von [ps3dev/ps3toolchain](https://github.com/ps3dev/ps3toolchain) | GCC/Binutils für PPU und SPU, PSL1GHT, portlibs (vorgebaut) | GPL (Compiler/Binutils), MIT (PSL1GHT), weitere siehe Projekte |
-| [PSL1GHT](https://github.com/ps3dev/PSL1GHT) `tools/ps3py` | Python-3-Paketwerkzeuge | MIT |
-| OpenSSL 1.1 (`libssl1.1` aus Debian 11) | wird von `make_self` benötigt, nur lokal in der Toolchain abgelegt | OpenSSL-Lizenz / SSLeay-Lizenz |
+| [bucanero/ps3toolchain](https://github.com/bucanero/ps3toolchain), a build of [ps3dev/ps3toolchain](https://github.com/ps3dev/ps3toolchain) | GCC/binutils for PPU and SPU, PSL1GHT, portlibs (prebuilt) | GPL (compiler/binutils), MIT (PSL1GHT), others see the projects |
+| [PSL1GHT](https://github.com/ps3dev/PSL1GHT) `tools/ps3py` | Python 3 packaging tools | MIT |
+| OpenSSL 1.1 (`libssl1.1` from Debian 11) | needed by `make_self`, stored only locally inside the toolchain | OpenSSL license / SSLeay license |
 
-## Vom PC-Server genutzt (nicht enthalten, Installation über `server/requirements.txt`)
+## Used by the PC server (not included, installed via `server/requirements.txt`)
 
-| Komponente | Zweck | Lizenz |
+| Component | Purpose | License |
 |---|---|---|
-| [dxcam](https://github.com/ra1nty/DXcam) | Bildschirmaufnahme (DXGI) | MIT |
-| [simplejpeg](https://gitlab.com/jfolz/simplejpeg) (mit libjpeg-turbo) | JPEG-Kodierung | MIT; libjpeg-turbo: BSD-3-Clause / IJG |
-| [OpenCV](https://opencv.org/) (`opencv-python-headless`) | Skalierung | Apache-2.0 |
-| [NumPy](https://numpy.org/) | Bilddaten | BSD-3-Clause |
-| [vgamepad](https://github.com/yannbouteiller/vgamepad) | virtueller Xbox-360-Controller | MIT |
-| [ViGEmBus](https://github.com/nefarius/ViGEmBus) (separat zu installieren) | Treiber für virtuelle Controller | BSD-3-Clause |
-| [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch) | Ton per WASAPI-Loopback | Apache-2.0 |
-| Python-Standardbibliothek inkl. Tkinter | Oberfläche | PSF-Lizenz |
+| [dxcam](https://github.com/ra1nty/DXcam) | screen capture (DXGI) | MIT |
+| [simplejpeg](https://gitlab.com/jfolz/simplejpeg) (with libjpeg-turbo) | JPEG encoding | MIT; libjpeg-turbo: BSD-3-Clause / IJG |
+| [OpenCV](https://opencv.org/) (`opencv-python-headless`) | scaling | Apache-2.0 |
+| [NumPy](https://numpy.org/) | image data | BSD-3-Clause |
+| [vgamepad](https://github.com/yannbouteiller/vgamepad) | virtual Xbox 360 controller | MIT |
+| [ViGEmBus](https://github.com/nefarius/ViGEmBus) (installed separately) | driver for virtual controllers | BSD-3-Clause |
+| [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch) | audio via WASAPI loopback | Apache-2.0 |
+| Python standard library incl. Tkinter | window | PSF license |
 
-## Lizenztext PSL1GHT
+## PSL1GHT license text
 
 ```
 Copyright (c) 2011 PSL1GHT Development Team
@@ -69,6 +69,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## Marken
+## Trademarks
 
-„PlayStation“, „PS3“, „DualShock“ und „Cell“ sind Marken von Sony Interactive Entertainment Inc. bzw. der jeweiligen Inhaber. „Steam“ und „Steam Link“ sind Marken der Valve Corporation, „Xbox“ ist eine Marke der Microsoft Corporation. Die Namen werden nur beschreibend verwendet, um die Kompatibilität zu benennen. PS3Stream steht in keiner Verbindung zu diesen Unternehmen und wird von ihnen weder unterstützt noch geprüft.
+"PlayStation", "PS3", "DualShock" and "Cell" are trademarks of Sony Interactive Entertainment Inc. or their respective owners. "Steam" and "Steam Link" are trademarks of Valve Corporation, "Xbox" is a trademark of Microsoft Corporation. The names are used only descriptively to state compatibility. PS3Stream is not affiliated with these companies and is neither endorsed nor reviewed by them.
